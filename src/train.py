@@ -1,5 +1,5 @@
 
-"""Entraîne un modèle Fraud Detection et trace le run dans MLflow."""
+"""Entraîne un modèle de scoring et trace le run dans MLflow."""
 
 import argparse
 import hashlib
@@ -49,13 +49,13 @@ MODELS = {
 SKOPS_TRUSTED_TYPES = ["numpy.dtype", "sklearn.tree._tree.Tree"]
 
 PIP_REQUIREMENTS = [
-    f"{package}=={version(package)}"
-    for package in ("scikit-learn", "skops", "pandas", "numpy")
+    f"{p}=={version(p)}"
+    for p in ("scikit-learn", "skops", "pandas", "numpy")
 ]
 
 
 def none_or(cast):
-    """Convertit la valeur 'none' en None."""
+    """Convertit « none » en None."""
     return lambda value: None if str(value).lower() == "none" else cast(value)
 
 
@@ -103,12 +103,14 @@ def build_model(
     hyperparams: dict,
     seed: int,
 ) -> Pipeline:
-    """Construit un pipeline complet de prétraitement et de classification."""
+    """Construit le pipeline complet."""
     cls, _ = MODELS[model_type]
 
-    extra = {"random_state": seed} if model_type != "dummy" else {
-        "strategy": "prior"
-    }
+    extra = (
+        {"random_state": seed}
+        if model_type != "dummy"
+        else {"strategy": "prior"}
+    )
 
     if model_type == "logistic_regression":
         extra["max_iter"] = 1000
@@ -126,7 +128,7 @@ def decision_threshold(
     class_weight,
     y_train: pd.Series,
 ) -> float:
-    """Calcule le seuil adapté à la matrice de coûts."""
+    """Calcule le seuil de décision métier."""
     k = (
         (y_train == 0).sum() / (y_train == 1).sum()
         if class_weight == "balanced"
@@ -135,13 +137,8 @@ def decision_threshold(
     return cfg.cost_threshold(float(k))
 
 
-def compute_metrics(
-    cfg: DatasetConfig,
-    y_true,
-    proba,
-    threshold: float,
-) -> dict:
-    """Calcule les métriques de classement et de décision."""
+def compute_metrics(cfg: DatasetConfig, y_true, proba, threshold: float) -> dict:
+    """Calcule les métriques du modèle."""
     y_pred = (np.asarray(proba) >= threshold).astype(int)
 
     return {
@@ -156,7 +153,7 @@ def compute_metrics(
 
 
 def file_md5(path: str | Path) -> str:
-    """Calcule l'empreinte MD5 du dataset brut."""
+    """Calcule l'empreinte du fichier brut."""
     return hashlib.md5(Path(path).read_bytes()).hexdigest()
 
 
@@ -179,7 +176,7 @@ def main() -> None:
     )
 
     run_name = "-".join(
-        [args.model, *(f"{key}={value}" for key, value in hyperparams.items())]
+        [args.model, *(f"{k}={v}" for k, v in hyperparams.items())]
     )
 
     launched_by = (
@@ -220,23 +217,19 @@ def main() -> None:
         )
         model.fit(X_train, y_train)
 
-        proba = model.predict_proba(X_test)[:, 1]
-        metrics = compute_metrics(cfg, y_test, proba, threshold)
+        metrics = compute_metrics(
+            cfg,
+            y_test,
+            model.predict_proba(X_test)[:, 1],
+            threshold,
+        )
         mlflow.log_metrics(metrics)
 
         signature = infer_signature(X_test, model.predict(X_test))
 
-        mlflow.sklearn.log_model(
-            sk_model=model,
-            name="model",
-            signature=signature,
-            input_example=X_test.head(3),
-            pip_requirements=PIP_REQUIREMENTS,
-            skops_trusted_types=SKOPS_TRUSTED_TYPES,
-            metadata={"decision_threshold": threshold},
-        )
-
-        MODEL_DIR.parent.mkdir(parents=True, exist_ok=True)
+    
+       
+        # Sauvegarde locale prioritaire pour DVC
         shutil.rmtree(MODEL_DIR, ignore_errors=True)
 
         mlflow.sklearn.save_model(
@@ -251,17 +244,70 @@ def main() -> None:
             },
         )
 
+        print(f"Modèle sauvegardé localement dans {MODEL_DIR}")
+
+        # Enregistrement du modèle dans MLflow
+        try:
+            mlflow.sklearn.log_model(
+                sk_model=model,
+                name="model",
+                signature=signature,
+                input_example=X_test.head(3),
+                pip_requirements=PIP_REQUIREMENTS,
+                skops_trusted_types=SKOPS_TRUSTED_TYPES,
+                metadata={"decision_threshold": threshold},
+            )
+        except Exception as exc:
+            print(f"Attention : artifact MLflow non enregistré : {exc}")
+
         summary = ", ".join(
-            f"{key}={value:.3f}"
-            for key, value in metrics.items()
-            if key != "business_cost"
+            f"{k}={v:.3f}"
+            for k, v in metrics.items()
+            if k != "business_cost"
         )
+
+        cost = metrics["business_cost"]
 
         print(
             f"{run_name}: seuil={threshold:.3f}, "
-            f"{summary}, business_cost={metrics['business_cost']:.0f}"
+            f"{summary}, business_cost={cost:.0f}"
         )
         print(f"run_id : {run.info.run_id}")
+
+
+        # Enregistrement du modèle dans MLflow
+        try:
+            mlflow.sklearn.log_model(
+                sk_model=model,
+                name="model",
+                signature=signature,
+                input_example=X_test.head(3),
+                pip_requirements=PIP_REQUIREMENTS,
+                skops_trusted_types=SKOPS_TRUSTED_TYPES,
+                metadata={"decision_threshold": threshold},
+            )
+        except Exception as exc:
+            print(
+                f"Attention : modèle local sauvegardé, "
+                f"MLflow artifact non enregistré : {exc}"
+            )
+
+
+
+        summary = ", ".join(
+            f"{k}={v:.3f}"
+            for k, v in metrics.items()
+            if k != "business_cost"
+        )
+
+        cost = metrics["business_cost"]
+
+        print(
+            f"{run_name}: seuil={threshold:.3f}, "
+            f"{summary}, business_cost={cost:.0f}"
+        )
+        print(f"run_id : {run.info.run_id}")
+
 
 
 if __name__ == "__main__":

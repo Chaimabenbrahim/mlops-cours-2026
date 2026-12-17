@@ -1,51 +1,53 @@
 
-"""Évaluation du modèle entraîné sur le jeu de test."""
+"""Évalue le modèle local et enregistre les métriques pour DVC."""
+
 import json
 from pathlib import Path
 
 import mlflow
-import mlflow.sklearn
 from mlflow.models import Model
+from sklearn.metrics import confusion_matrix
 
 from src.dataset_config import load_config
-from src.train import compute_metrics
+from src.train import MODEL_DIR, TEST_CSV, compute_metrics
 
-MODEL_DIR = Path("models/model")
-TEST_CSV = Path("data/processed/test.csv")
-REPORT = Path("reports/metrics.json")
+METRICS_JSON = Path("reports/metrics.json")
 
 
 def main() -> None:
     cfg = load_config()
-
-    # Charger le modèle local et son seuil de décision.
-    model = mlflow.sklearn.load_model(str(MODEL_DIR))
-    metadata = Model.load(str(MODEL_DIR)).metadata or {}
-    threshold = float(metadata["decision_threshold"])
-
-    # Charger les données de test.
     X_test, y_test = cfg.read_xy(TEST_CSV)
 
-    # Calculer les probabilités et les métriques.
-    probabilities = model.predict_proba(X_test)[:, 1]
-    metrics = compute_metrics(cfg, y_test, probabilities, threshold)
+    model = mlflow.sklearn.load_model(str(MODEL_DIR))
+    threshold = Model.load(str(MODEL_DIR)).metadata["decision_threshold"]
 
-    # Ajouter les informations de traçabilité.
+    proba = model.predict_proba(X_test)[:, 1]
+    metrics = compute_metrics(cfg, y_test, proba, threshold)
+
+    tn, fp, fn, tp = confusion_matrix(
+        y_test,
+        (proba >= threshold).astype(int)
+    ).ravel()
+
     report = {
-        "model_run_id": metadata.get("mlflow_run_id"),
-        "decision_threshold": threshold,
-        "primary_metric": cfg.primary_metric,
-        **metrics,
+        **{k: round(float(v), 4) for k, v in metrics.items()},
+        "decision_threshold": round(float(threshold), 4),
+        "confusion": {
+            "tn": int(tn),
+            "fp": int(fp),
+            "fn": int(fn),
+            "tp": int(tp),
+        },
+        "n_test": int(len(y_test)),
     }
 
-    REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False),
-        encoding="utf-8",
+    METRICS_JSON.parent.mkdir(parents=True, exist_ok=True)
+    METRICS_JSON.write_text(
+        json.dumps(report, indent=2) + "\n",
+        encoding="utf-8"
     )
 
-    print(f"Évaluation terminée : {REPORT}")
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+    print(f"{cfg.primary_metric} = {report[cfg.primary_metric]} -> {METRICS_JSON}")
 
 
 if __name__ == "__main__":

@@ -1,12 +1,17 @@
 {
-  "model_run_id": "5fff360f85eb4d48ba74d247128a3b4e",
-  "decision_threshold": 0.5,
-  "primary_metric": "roc_auc",
-  "roc_auc": 0.9406486881877438,
-  "average_precision": 0.7043350023954547,
-  "f1": 0.5714285714285714,
-  "precision": 0.8405797101449275,
-  "recall": 0.43283582089552236,
-  "accuracy": 0.93475,
-  "business_cost": 261.0
+  "roc_auc": 0.8866,
+  "average_precision": 0.3844,
+  "f1": 0.25,
+  "precision": 0.46,
+  "recall": 0.1716,
+  "accuracy": 0.8965,
+  "business_cost": 414.0,
+  "decision_threshold": 0.8995,
+  "confusion": {
+    "tn": 3517,
+    "fp": 81,
+    "fn": 333,
+    "tp": 69
+  },
+  "n_test": 4000
 }

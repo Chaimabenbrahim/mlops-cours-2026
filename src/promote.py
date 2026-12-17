@@ -1,115 +1,151 @@
-"""Enregistrement et promotion des modèles dans le MLflow Model Registry."""
 
+"""Enregistre et promeut un modèle dans le Model Registry MLflow."""
+
+import argparse
 import os
 
 import mlflow
-import yaml
 from mlflow import MlflowClient
 
-EXPERIMENT_NAME = "scoring"
+from src.dataset_config import load_config
+from src.train import EXPERIMENT
+
 MODEL_NAME = "scoring-model"
 
-RUN_IDS = [
-    "5fff360f85eb4d48ba74d247128a3b4e",
-    "d885c7736f7c4e68999fb49ea4232706",
-    "7223c35b06064deda13371c6f4af3376",
-]
+HIGHER_IS_BETTER = {
+    "roc_auc",
+    "average_precision",
+    "f1",
+    "precision",
+    "recall",
+    "accuracy",
+}
 
 
-def main() -> None:
-    tracking_uri = os.getenv(
-        "MLFLOW_TRACKING_URI", "http://localhost:5000"
-    )
-    mlflow.set_tracking_uri(tracking_uri)
-    client = MlflowClient(tracking_uri=tracking_uri)
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run-id", help="ID du run à enregistrer")
+    parser.add_argument("--filter", default="", help="Filtre MLflow")
+    return parser.parse_args()
 
-    with open("dataset.yaml", encoding="utf-8") as file:
-        dataset_cfg = yaml.safe_load(file)
 
-    threshold = float(
-        dataset_cfg["metrics"]["promotion_threshold"]
-    )
+def find_run(client, metric, run_id, extra_filter):
+    """Sélectionne le run demandé ou le meilleur run terminé."""
+    if run_id:
+        return client.get_run(run_id)
 
-    experiment = mlflow.get_experiment_by_name(EXPERIMENT_NAME)
-    if experiment is None:
-        raise RuntimeError(
-            f"Expérience introuvable : {EXPERIMENT_NAME}"
-        )
+    exp = client.get_experiment_by_name(EXPERIMENT)
+    if exp is None:
+        raise SystemExit(f"Expérience {EXPERIMENT} introuvable")
 
-    candidates = []
+    filters = ["attributes.status = 'FINISHED'"]
+    if extra_filter:
+        filters.append(extra_filter)
 
-    for run_id in RUN_IDS:
-        run = client.get_run(run_id)
-
-        if run.info.experiment_id != experiment.experiment_id:
-            raise ValueError(f"Run hors expérience scoring : {run_id}")
-
-        if run.info.status != "FINISHED":
-            raise ValueError(f"Run non terminé : {run_id}")
-
-        model_outputs = run.outputs.model_outputs
-        if not model_outputs:
-            raise ValueError(f"Aucun modèle enregistré pour {run_id}")
-
-        model_id = model_outputs[0].model_id
-        roc_auc = float(run.data.metrics["roc_auc"])
-
-        version = mlflow.register_model(
-            model_uri=f"models:/{model_id}",
-            name=MODEL_NAME,
-            tags={
-                "source_run_id": run_id,
-                "model_type": run.data.tags.get("model_type", "unknown"),
-            },
-        )
-
-        candidates.append(
-            {
-                "version": version.version,
-                "run_id": run_id,
-                "roc_auc": roc_auc,
-            }
-        )
-
-        print(
-            f"Version {version.version} créée : "
-            f"ROC AUC={roc_auc:.3f}, run={run_id}"
-        )
-
-    candidates.sort(
-        key=lambda item: item["roc_auc"],
-        reverse=True,
+    runs = client.search_runs(
+        [exp.experiment_id],
+        filter_string=" and ".join(filters),
+        order_by=[
+            f"metrics.{metric} DESC",
+            "attributes.start_time DESC",
+        ],
+        max_results=1,
     )
 
-    challenger = candidates[1]
-    client.set_registered_model_alias(
-        MODEL_NAME,
-        "challenger",
-        challenger["version"],
+    if not runs or metric not in runs[0].data.metrics:
+        raise SystemExit(f"Aucun run trouvé avec la métrique {metric}")
+
+    return runs[0]
+
+
+def main():
+    args = parse_args()
+    cfg = load_config()
+    metric = cfg.primary_metric
+    threshold = cfg.promotion_threshold
+
+    if metric not in HIGHER_IS_BETTER:
+        raise SystemExit(f"Métrique non supportée : {metric}")
+
+    mlflow.set_tracking_uri(
+        os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
     )
-    print(
-        f"Alias challenger -> version {challenger['version']}"
+    client = MlflowClient()
+
+    run = find_run(client, metric, args.run_id, args.filter)
+
+    if metric not in run.data.metrics:
+        raise SystemExit(f"Le run ne contient pas la métrique {metric}")
+
+    score = run.data.metrics[metric]
+
+    # Éviter de créer plusieurs versions pour le même run.
+    existing = client.search_model_versions(
+        f"name = '{MODEL_NAME}' and run_id = '{run.info.run_id}'"
     )
 
-    champion = candidates[0]
-    if champion["roc_auc"] >= threshold:
-        client.set_registered_model_alias(
+    if existing:
+        version = existing[0].version
+        print(f"Run déjà enregistré : version {version}")
+    else:
+        model_id = run.outputs.model_outputs[0].model_id
+        mv = mlflow.register_model(
+            f"models:/{model_id}",
             MODEL_NAME,
-            "champion",
-            champion["version"],
         )
+        version = mv.version
+        print(f"Modèle enregistré : {MODEL_NAME} version {version}")
+
+    passed = score >= threshold
+
+    tags = {
+        metric: f"{score:.4f}",
+        "validation_status": "passed" if passed else "failed",
+        "data_md5": run.data.tags.get("data_md5", "unknown"),
+    }
+
+    for key, value in tags.items():
+        client.set_model_version_tag(MODEL_NAME, version, key, value)
+
+    # Mettre à jour le Challenger.
+    client.set_registered_model_alias(
+        MODEL_NAME, "challenger", version
+    )
+    print(f"@challenger -> version {version} ({metric}={score:.4f})")
+
+    # Promouvoir le modèle uniquement s'il dépasse le seuil
+    # et s'il est meilleur que le Champion actuel.
+    if not passed:
         print(
-            f"Alias champion -> version {champion['version']} "
-            f"(ROC AUC={champion['roc_auc']:.3f})"
+            f"Modèle sous le seuil {threshold} : "
+            "pas de promotion champion"
         )
     else:
-        print(
-            f"Aucun champion : ROC AUC={champion['roc_auc']:.3f} "
-            f"< seuil={threshold:.3f}"
-        )
+        try:
+            current_champion = client.get_model_version_by_alias(
+                MODEL_NAME, "champion"
+            )
+            champion_score = float(
+                current_champion.tags.get(metric, "-inf")
+            )
+        except Exception:
+            current_champion = None
+            champion_score = float("-inf")
 
-    print(f"\nModèle enregistré : {MODEL_NAME}")
-    print(f"Nombre de versions créées : {len(candidates)}")
+        if score > champion_score:
+            client.set_registered_model_alias(
+                MODEL_NAME, "champion", version
+            )
+            print(
+                f"@champion -> version {version} "
+                f"({metric}={score:.4f})"
+            )
+        else:
+            print(
+                f"Champion conservé : version "
+                f"{current_champion.version} "
+                f"({metric}={champion_score:.4f})"
+            )
 
 
 if __name__ == "__main__":
