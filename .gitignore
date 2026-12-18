@@ -63,3 +63,5 @@ rag/docs/*.pdf
 
 # --- Cours : PDF générés (make pdf) ---
 dist/
+features/data/
+features/__pycache__/
