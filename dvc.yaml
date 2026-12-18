@@ -1,0 +1,60 @@
+stages:
+  download:
+    cmd: uv run python -m src.download
+    deps:
+      - src/dataset_config.py
+      - src/download.py
+    params:
+      - dataset.yaml:
+          - features
+          - raw_path
+          - target
+    outs:
+      - data/raw/dataset.csv
+
+  prepare:
+    cmd: uv run python -m src.prepare
+    deps:
+      - src/dataset_config.py
+      - src/prepare.py
+      - data/raw/dataset.csv
+    params:
+      - dataset.yaml:
+          - features
+          - split
+          - target
+      - params.yaml:
+          - prepare
+    outs:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - data/processed/features.parquet
+
+  train:
+    cmd: uv run python -m src.train
+    deps:
+      - src/dataset_config.py
+      - src/train.py
+      - data/processed/train.csv
+      - data/processed/test.csv
+    params:
+      - dataset.yaml:
+          - metrics
+      - params.yaml:
+          - train
+    outs:
+      - models/model
+
+  evaluate:
+    cmd: uv run python -m src.evaluate
+    deps:
+      - src/evaluate.py
+      - src/train.py
+      - models/model
+      - data/processed/test.csv
+    params:
+      - dataset.yaml:
+          - metrics
+    metrics:
+      - reports/metrics.json:
+          cache: false

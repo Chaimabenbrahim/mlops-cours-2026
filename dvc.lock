@@ -1,0 +1,165 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: uv run python -m src.download
+    deps:
+    - path: src/dataset_config.py
+      hash: md5
+      md5: d16ddcdf1b5579a758f7a224cf044c64
+      size: 8419
+    - path: src/download.py
+      hash: md5
+      md5: fb7ad6eb7630204aaada9bff2da90e54
+      size: 1366
+    params:
+      dataset.yaml:
+        features:
+          numeric:
+          - transaction_amount_usd
+          - fee_amount_usd
+          - sender_age
+          - hour_of_day
+          - day_of_week
+          - days_since_last_txn
+          - account_age_days
+          - txn_count_30d
+          categorical:
+          - language
+          - instrument
+        raw_path: data/raw/dataset.csv
+        target:
+          column: is_fraud
+          positive_class: 1
+    outs:
+    - path: data/raw/dataset.csv
+      hash: md5
+      md5: 95341a191c27e0caedfc4fe340906d3a
+      size: 1019289
+  prepare:
+    cmd: uv run python -m src.prepare
+    deps:
+    - path: data/raw/dataset.csv
+      hash: md5
+      md5: 95341a191c27e0caedfc4fe340906d3a
+      size: 1019289
+    - path: src/dataset_config.py
+      hash: md5
+      md5: d16ddcdf1b5579a758f7a224cf044c64
+      size: 8419
+    - path: src/prepare.py
+      hash: md5
+      md5: e873710ac578115424ae8a25c26be094
+      size: 1812
+    params:
+      params.yaml:
+        prepare:
+          id_column: request_id
+          event_timestamp: '2026-01-01T00:00:00+00:00'
+      dataset.yaml:
+        features:
+          numeric:
+          - transaction_amount_usd
+          - fee_amount_usd
+          - sender_age
+          - hour_of_day
+          - day_of_week
+          - days_since_last_txn
+          - account_age_days
+          - txn_count_30d
+          categorical:
+          - language
+          - instrument
+        split:
+          test_size: 0.2
+          random_state: 42
+        target:
+          column: is_fraud
+          positive_class: 1
+    outs:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: aa77b50e68064f391c2694a0cf2eb7b8
+      size: 425947
+    - path: data/processed/test.csv
+      hash: md5
+      md5: ca2e6f738a15853acae99d67764c2c3c
+      size: 225653
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 30a9443d74b8d24c02de9562bb70a351
+      size: 902706
+  train:
+    cmd: uv run python -m src.train
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: ca2e6f738a15853acae99d67764c2c3c
+      size: 225653
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 30a9443d74b8d24c02de9562bb70a351
+      size: 902706
+    - path: src/dataset_config.py
+      hash: md5
+      md5: d16ddcdf1b5579a758f7a224cf044c64
+      size: 8419
+    - path: src/train.py
+      hash: md5
+      md5: 828967353b093b8123180d32ce06b159
+      size: 7470
+    params:
+      params.yaml:
+        train:
+          model: gradient_boosting
+          C: 0.1
+          class_weight: balanced
+          n_estimators: 200
+          max_depth: 3
+          learning_rate: 0.1
+          random_state: 42
+      dataset.yaml:
+        metrics:
+          primary: roc_auc
+          promotion_threshold: 0.7
+          cost_matrix:
+            false_negative: 1
+            false_positive: 1
+    outs:
+    - path: models/model
+      hash: md5
+      md5: f84c062d5b5057553a9150aa0ba09ae9.dir
+      size: 6761980
+      nfiles: 5
+  evaluate:
+    cmd: uv run python -m src.evaluate
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: ca2e6f738a15853acae99d67764c2c3c
+      size: 225653
+    - path: models/model
+      hash: md5
+      md5: f84c062d5b5057553a9150aa0ba09ae9.dir
+      size: 6761980
+      nfiles: 5
+    - path: src/evaluate.py
+      hash: md5
+      md5: ea550ab0733ff7021e8ca2bf8b4c543f
+      size: 1489
+    - path: src/train.py
+      hash: md5
+      md5: 828967353b093b8123180d32ce06b159
+      size: 7470
+    params:
+      dataset.yaml:
+        metrics:
+          primary: roc_auc
+          promotion_threshold: 0.7
+          cost_matrix:
+            false_negative: 1
+            false_positive: 1
+    outs:
+    - path: reports/metrics.json
+      hash: md5
+      md5: 1a536c4f9272f25392224858b05f40ba
+      size: 348

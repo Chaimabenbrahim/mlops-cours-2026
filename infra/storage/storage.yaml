@@ -1,3 +1,4 @@
+
 # =============================================================================
 # Stockage objet S3 du cours — SeaweedFS (Apache 2.0)
 # Remplace MinIO (édition communautaire archivée, images retirées de Docker Hub
@@ -78,6 +79,7 @@ spec:
       labels:
         app: seaweedfs
     spec:
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
