@@ -1,12 +1,13 @@
+
 prepare:
   id_column: request_id
   event_timestamp: "2026-01-01T00:00:00+00:00"
 
 train:
-  model: logistic_regression
+  model: gradient_boosting
   C: 0.1
   class_weight: balanced
   n_estimators: 200
-  max_depth: 8
+  max_depth: 3
   learning_rate: 0.1
   random_state: 42
