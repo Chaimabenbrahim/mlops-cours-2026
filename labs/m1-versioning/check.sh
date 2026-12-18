@@ -179,14 +179,21 @@ challenger_ok() {
 MlflowClient().get_model_version_by_alias('${MODEL_NAME}', 'challenger')"
 }
 predict_ok() {
-  py - <<EOF
-import mlflow
+  MLFLOW_TRACKING_URI="$MLFLOW_TRACKING_URI" py - <<EOF
+import socket
+old = socket.getaddrinfo
+socket.getaddrinfo = lambda host, *a, **k: old(
+    "127.0.0.1" if host == "s3.storage" else host, *a, **k
+)
 
+import mlflow
 from src.dataset_config import load_config
 from src.train import TEST_CSV
 
 X_test, _ = load_config().read_xy(TEST_CSV)
-preds = mlflow.pyfunc.load_model("models:/${MODEL_NAME}@champion").predict(X_test.head(5))
+preds = mlflow.pyfunc.load_model(
+    "models:/${MODEL_NAME}@champion"
+).predict(X_test.head(5))
 assert len(preds) == 5
 EOF
 }
