@@ -173,8 +173,14 @@ while True:
 
 def is_ours(run):
     ref = run.pipeline_version_reference
-    if ref and pipeline_id and ref.pipeline_id == pipeline_id:
-        return True
+    if ref and pipeline_id:
+        ref_pipeline_id = (
+            ref.get("pipeline_id")
+            if isinstance(ref, dict)
+            else ref.pipeline_id
+        )
+        if ref_pipeline_id == pipeline_id:
+            return True
     spec = run.pipeline_spec or {}
     spec = spec.get("pipeline_spec", spec)  # spec + platform_spec (kfp-kubernetes)
     return spec.get("pipelineInfo", {}).get("name") == name
@@ -186,7 +192,7 @@ EOF
 }
 kfp_pipeline_ok() { grep -q '"pipeline": true' "$TMP/kfp.json"; }
 kfp_runs_ok() { # kfp_runs_ok N : au moins N runs réussis
-  py -c "import json,sys; sys.exit(len(json.load(open('$TMP/kfp.json'))['succeeded']) < $1)"
+  py -c 'import json,sys; sys.exit(len(json.load(open(sys.argv[1]))["succeeded"]) < int(sys.argv[2]))' "$TMP/kfp.json" "$1"
 }
 
 # --- MLflow --------------------------------------------------------------------------
