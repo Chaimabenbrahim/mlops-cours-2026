@@ -1,10 +1,9 @@
-
 """Composants KFP du pipeline de scoring (Lab 2).
 
 Chaque composant tourne dans l'image « projet » PIPELINE_IMAGE (pipelines/Dockerfile), qui
-contient le code du Lab 1. Un composant relie ses artefacts typés (Dataset, Model, Metrics)
-aux fichiers d'une stage, puis lance la commande python -m src.<étape> grâce à
-pipelines/stage.py.
+contient le code du Lab 1. Un composant ne recopie AUCUNE logique métier : il relie ses
+artefacts typés (Dataset, Model, Metrics) aux fichiers d'une stage de dvc.yaml, puis lance
+la même commande que DVC (python -m src.<étape>) grâce à pipelines/stage.py.
 """
 
 import os
@@ -12,18 +11,12 @@ import os
 from kfp import dsl
 from kfp.dsl import Artifact, ClassificationMetrics, Dataset, Input, Metrics, Model, Output
 
-# Image construite et poussée à l'étape 2.4.
-PIPELINE_IMAGE = os.getenv(
-    "PIPELINE_IMAGE", "localhost:5001/scoring-pipeline:1.0.1"
-)
-
-# Serveur MLflow du cours vu depuis un pod Kubernetes.
+PIPELINE_IMAGE = os.getenv("PIPELINE_IMAGE", "localhost:5001/scoring-pipeline:1.0.0")
 MLFLOW_URI = "http://mlflow.mlflow:5000"
 
 
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
 def ingest_data(raw_data: Output[Dataset]) -> None:
-    """Télécharge le dataset brut."""
     import pandas as pd
 
     from pipelines.stage import run_stage
@@ -43,7 +36,6 @@ def validate_data(
     report: Output[Artifact],
     checks: Output[Metrics],
 ) -> None:
-    """Vérifie le dataset avant l'entraînement."""
     import json
     from pathlib import Path
 
@@ -68,7 +60,6 @@ def prepare_features(
     train_data: Output[Dataset],
     test_data: Output[Dataset],
 ) -> None:
-    """Prépare les données et crée les ensembles train/test."""
     import pandas as pd
 
     from pipelines.stage import run_stage
@@ -79,18 +70,12 @@ def prepare_features(
     run_stage(
         "src.prepare",
         inputs={cfg.raw_path: raw_data.path},
-        outputs={
-            str(TRAIN_CSV): train_data.path,
-            str(TEST_CSV): test_data.path,
-        },
+        outputs={str(TRAIN_CSV): train_data.path, str(TEST_CSV): test_data.path},
     )
-
     for split in (train_data, test_data):
         y = cfg.encode_target(pd.read_csv(split.path)[cfg.target])
         split.metadata["rows"] = len(y)
         split.metadata["positive_rate"] = round(float(y.mean()), 4)
-
-
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
 def train_model(
     raw_data: Input[Dataset],
@@ -107,7 +92,6 @@ def train_model(
     mlflow_uri: str,
     kfp_run_id: str,
 ) -> str:
-    """Entraîne le modèle et renvoie l'identifiant du run MLflow."""
     from mlflow import MlflowClient
     from mlflow.models import Model as MlflowModel
 
@@ -119,13 +103,9 @@ def train_model(
     run_stage(
         "src.train",
         args=[
-            "--model", model_type,
-            "--C", C,
-            "--class_weight", class_weight,
-            "--n_estimators", n_estimators,
-            "--max_depth", max_depth,
-            "--learning_rate", learning_rate,
-            "--random_state", random_state,
+            "--model", model_type, "--C", C, "--class_weight", class_weight,
+            "--n_estimators", n_estimators, "--max_depth", max_depth,
+            "--learning_rate", learning_rate, "--random_state", random_state,
         ],
         inputs={
             cfg.raw_path: raw_data.path,
@@ -135,16 +115,12 @@ def train_model(
         outputs={str(MODEL_DIR): model.path},
         env={"MLFLOW_TRACKING_URI": mlflow_uri, "LAUNCHED_BY": "kfp"},
     )
-
     metadata = MlflowModel.load(model.path).metadata
     run_id = metadata["mlflow_run_id"]
     MlflowClient(mlflow_uri).set_tag(run_id, "kfp_run_id", kfp_run_id)
-
     model.metadata["mlflow_run_id"] = run_id
     model.metadata["model_type"] = model_type
-    model.metadata["decision_threshold"] = round(
-        metadata["decision_threshold"], 4
-    )
+    model.metadata["decision_threshold"] = round(metadata["decision_threshold"], 4)
     return run_id
 
 
@@ -158,7 +134,6 @@ def evaluate_model(
     run_id: str,
     mlflow_uri: str,
 ) -> float:
-    """Évalue le modèle et publie les métriques."""
     import json
     from pathlib import Path
 
@@ -173,37 +148,28 @@ def evaluate_model(
     cfg = load_config()
     run_stage(
         "src.evaluate",
-        inputs={
-            str(MODEL_DIR): model.path,
-            str(TEST_CSV): test_data.path,
-        },
+        inputs={str(MODEL_DIR): model.path, str(TEST_CSV): test_data.path},
         outputs={str(METRICS_JSON): report.path},
     )
-
     results = json.loads(Path(report.path).read_text())
     for name, value in results.items():
         if isinstance(value, int | float):
             metrics.log_metric(name, value)
 
     positive = str(cfg.positive_class)
-    others = sorted(
-        set(pd.read_csv(test_data.path)[cfg.target].astype(str)) - {positive}
-    )
+    others = sorted(set(pd.read_csv(test_data.path)[cfg.target].astype(str)) - {positive})
     negative = others[0] if len(others) == 1 else f"non {positive}"
-
     c = results["confusion"]
     confusion.log_confusion_matrix(
         [negative, positive],
         [[c["tn"], c["fp"]], [c["fn"], c["tp"]]],
     )
-
     MlflowClient(mlflow_uri).log_dict(run_id, results, str(METRICS_JSON))
     return float(results[cfg.primary_metric])
 
 
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
 def register_model(run_id: str, mlflow_uri: str) -> str:
-    """Enregistre le modèle dans MLflow."""
     from mlflow import MlflowClient
 
     from pipelines.stage import run_stage
@@ -214,7 +180,6 @@ def register_model(run_id: str, mlflow_uri: str) -> str:
         args=["--run-id", run_id],
         env={"MLFLOW_TRACKING_URI": mlflow_uri},
     )
-
     versions = MlflowClient(mlflow_uri).search_model_versions(
         f"name = '{MODEL_NAME}' and run_id = '{run_id}'"
     )
