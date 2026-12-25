@@ -1,16 +1,7 @@
-
 """Exécute une étape du projet (python -m src.<étape>) pour un orchestrateur.
 
 Une étape = une stage de dvc.yaml : des entrées (deps), une commande, des sorties (outs).
-Elle tourne dans un dossier de travail temporaire qui reproduit l'arborescence du projet
-(params.yaml, data/, models/, reports/) : le code du Lab 1, écrit avec des chemins
-relatifs, s'exécute SANS modification, que l'orchestrateur soit DVC, Kubeflow Pipelines
-ou Airflow. Ce module est copié dans l'image du pipeline (pipelines/Dockerfile).
-
-- Kubeflow (pipelines/components.py) : run_stage() avec les chemins des artefacts typés.
-- Airflow (dags/scoring_dag.py) : python -m pipelines.stage src.<étape> --workspace s3://…
-  recopie l'arborescence du run depuis/vers S3 ; --xcom publie les petites valeurs utiles
-  aux tasks suivantes (run MLflow, métriques).
+Elle tourne dans un dossier de travail temporaire qui reproduit l'arborescence du projet.
 """
 
 from __future__ import annotations
@@ -41,15 +32,13 @@ def copy(src: str | Path, dst: str | Path) -> None:
 
 
 def execute(module: str, args, workdir: Path, env: dict | None = None) -> None:
-    """Lance python -m <module> <args> dans workdir."""
+    """Lance python -m <module> dans le dossier de travail."""
     shutil.copyfile(ROOT / "params.yaml", workdir / "params.yaml")
     run_env = {**os.environ, **(env or {})}
     run_env["PYTHONPATH"] = os.pathsep.join(
         filter(None, [str(ROOT), os.getenv("PYTHONPATH")])
     )
-    config = Path(
-        os.getenv("DATASET_CONFIG", ROOT / "dataset.yaml")
-    ).resolve()
+    config = Path(os.getenv("DATASET_CONFIG", ROOT / "dataset.yaml")).resolve()
     run_env["DATASET_CONFIG"] = str(config)
     cmd = [sys.executable, "-m", module, *map(str, args)]
     print("+", " ".join(cmd), flush=True)
@@ -57,50 +46,63 @@ def execute(module: str, args, workdir: Path, env: dict | None = None) -> None:
 
 
 def run_stage(module: str, args=(), inputs=None, outputs=None, env=None) -> None:
-    """Copie les entrées, lance l'étape, copie les sorties (composants KFP).
-
-    inputs  : {chemin dans le projet : fichier ou dossier à copier avant l'étape}
-    outputs : {chemin dans le projet : destination où le recopier après l'étape}
-    env     : variables d'environnement en plus (ex. LAUNCHED_BY=kfp)
-    """
+    """Copie les entrées, exécute l'étape, puis copie les sorties."""
     with tempfile.TemporaryDirectory(prefix="stage-") as tmp:
         work = Path(tmp)
-        for rel, src in (inputs or {}).items():
-            copy(src, work / rel)
+        copy(ROOT / "dataset.yaml", work / "dataset.yaml")
+        for name in ("src",):
+            copy(ROOT / name, work / name)
+        for name in ("params.yaml",):
+            copy(ROOT / name, work / name)
+
+        for dst, src in (inputs or {}).items():
+            copy(src, work / dst)
+
         execute(module, args, work, env)
-        for rel, dst in (outputs or {}).items():
-            copy(work / rel, dst)
 
+        for src, dst in (outputs or {}).items():
+            copy(work / src, dst)
 
-# --- Airflow : dossier de travail du run, sur S3 (ou en local pour tester) ---
+        print(f"Étape {module} terminée.", flush=True)
+
 
 def _s3(workspace: str):
-    """Client S3 (endpoint et identifiants lus dans l'environnement), bucket, préfixe."""
+    """Prépare un client S3 pour un workspace Airflow."""
     import boto3
 
-    bucket, _, prefix = workspace.removeprefix("s3://").partition("/")
-    prefix = re.sub(r"[^A-Za-z0-9._/-]", "_", prefix).strip("/")
-    return boto3.client("s3"), bucket, prefix
+    match = re.match(r"s3://([^/]+)/?(.*)", workspace)
+    if not match:
+        raise ValueError(f"Workspace S3 invalide : {workspace}")
+    bucket, prefix = match.groups()
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=os.getenv("AWS_ENDPOINT_URL"),
+        region_name=os.getenv("AWS_DEFAULT_REGION", "us-east-1"),
+    )
+    try:
+        s3.head_bucket(Bucket=bucket)
+    except Exception:
+        s3.create_bucket(Bucket=bucket)
+    return s3, bucket, prefix.strip("/")
 
 
 def pull(workspace: str, work: Path) -> None:
-    """Récupère les sorties des étapes précédentes du run."""
-    if not workspace.startswith("s3://"):
-        if Path(workspace).is_dir():
-            copy(workspace, work)
-        return
-
-    s3, bucket, prefix = _s3(workspace)
-    if bucket not in [b["Name"] for b in s3.list_buckets()["Buckets"]]:
-        s3.create_bucket(Bucket=bucket)
-
-    for page in s3.get_paginator("list_objects_v2").paginate(
-        Bucket=bucket, Prefix=f"{prefix}/"
-    ):
-        for obj in page.get("Contents", []):
-            target = work / obj["Key"].removeprefix(f"{prefix}/")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            s3.download_file(bucket, obj["Key"], str(target))
+    """Récupère l'arborescence du run depuis S3 ou un dossier local."""
+    if workspace.startswith("s3://"):
+        s3, bucket, prefix = _s3(workspace)
+        paginator = s3.get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+            for item in page.get("Contents", []):
+                key = item["Key"]
+                relative = key[len(prefix):].lstrip("/")
+                if relative:
+                    dst = work / relative
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    s3.download_file(bucket, key, str(dst))
+    else:
+        src = Path(workspace)
+        if src.exists():
+            copy(src, work)
 
 
 def snapshot(work: Path) -> dict[Path, int]:
@@ -119,61 +121,52 @@ def push(work: Path, workspace: str, before: dict[Path, int]) -> None:
         p for p, mtime in snapshot(work).items()
         if before.get(p) != mtime
     ]
-
     if workspace.startswith("s3://"):
         s3, bucket, prefix = _s3(workspace)
         for p in changed:
             s3.upload_file(
-                str(p),
-                bucket,
+                str(p), bucket,
                 f"{prefix}/{p.relative_to(work).as_posix()}"
             )
     else:
         for p in changed:
             copy(p, Path(workspace) / p.relative_to(work))
-
     print(f"{len(changed)} fichier(s) publié(s) dans {workspace}", flush=True)
 
 
 def xcom_summary(work: Path) -> dict:
-    """Petites valeurs pour les tasks suivantes : run MLflow du modèle, métriques."""
+    """Petites valeurs pour les tasks suivantes : run MLflow et métriques."""
     from mlflow.models import Model
 
     from src.evaluate import METRICS_JSON
     from src.train import MODEL_DIR
 
     summary = {}
-
     if (work / MODEL_DIR / "MLmodel").exists():
         summary["mlflow_run_id"] = Model.load(
             work / MODEL_DIR
         ).metadata["mlflow_run_id"]
-
     if (work / METRICS_JSON).exists():
         summary["metrics"] = json.loads(
             (work / METRICS_JSON).read_text()
         )
-
     return summary
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Exécute une étape du projet (task Airflow)",
-        allow_abbrev=False
+        allow_abbrev=False,
     )
     parser.add_argument("module", help="étape à lancer, ex. src.prepare")
     parser.add_argument(
-        "--workspace",
-        required=True,
-        help="s3://bucket/préfixe ou dossier"
+        "--workspace", required=True,
+        help="s3://bucket/préfixe ou dossier",
     )
     parser.add_argument(
-        "--xcom",
-        action="store_true",
-        help=f"résumé écrit dans {XCOM_FILE}"
+        "--xcom", action="store_true",
+        help=f"résumé écrit dans {XCOM_FILE}",
     )
-
     opts, args = parser.parse_known_args()
     args = [a for a in args if a != "--"]
 
@@ -183,7 +176,6 @@ def main() -> None:
         before = snapshot(work)
         execute(opts.module, args, work)
         push(work, opts.workspace, before)
-
         if opts.xcom:
             summary = xcom_summary(work)
             XCOM_FILE.parent.mkdir(parents=True, exist_ok=True)

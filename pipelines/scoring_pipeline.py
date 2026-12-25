@@ -1,9 +1,8 @@
-
+# pipelines/scoring_pipeline.py — version de l'étape 3
 """Pipeline KFP « scoring-pipeline » du Lab 2.
 
 ingest -> validate -> prepare -> train -> evaluate
-Compilation : python -m pipelines.scoring_pipeline
-Les hyper-paramètres par défaut sont lus dans params.yaml.
+Les hyper-paramètres par défaut sont lus dans params.yaml à la compilation.
 """
 
 from pathlib import Path
@@ -21,9 +20,7 @@ from pipelines.components import (
     validate_data,
 )
 
-TRAIN = yaml.safe_load(
-    Path("params.yaml").read_text(encoding="utf-8")
-)["train"]
+TRAIN = yaml.safe_load(Path("params.yaml").read_text(encoding="utf-8"))["train"]
 
 
 @dsl.pipeline(
@@ -40,26 +37,18 @@ def scoring_pipeline(
     random_state: int = TRAIN["random_state"],
     mlflow_uri: str = MLFLOW_URI,
 ):
-       # 1. Ingestion des données
     ingest_task = ingest_data()
     ingest_task.set_retry(num_retries=3, backoff_duration="30s")
     ingest_task.set_cpu_limit("500m").set_memory_limit("512Mi")
     kubernetes.set_timeout(ingest_task, 600)
 
-    # 2. Validation
-    validate_task = validate_data(
-        raw_data=ingest_task.outputs["raw_data"]
-    )
+    validate_task = validate_data(raw_data=ingest_task.outputs["raw_data"])
     validate_task.set_memory_limit("512Mi")
 
-    # 3. Préparation des données
-    prep_task = prepare_features(
-        raw_data=ingest_task.outputs["raw_data"]
-    )
+    prep_task = prepare_features(raw_data=ingest_task.outputs["raw_data"])
     prep_task.after(validate_task)
     prep_task.set_memory_limit("1Gi")
 
-    # 4. Entraînement
     train_task = train_model(
         raw_data=ingest_task.outputs["raw_data"],
         train_data=prep_task.outputs["train_data"],
@@ -79,7 +68,6 @@ def scoring_pipeline(
     kubernetes.set_timeout(train_task, 1800)
     train_task.set_caching_options(enable_caching=False)
 
-    # 5. Évaluation
     eval_task = evaluate_model(
         model=train_task.outputs["model"],
         test_data=prep_task.outputs["test_data"],
@@ -88,13 +76,13 @@ def scoring_pipeline(
     )
     eval_task.set_memory_limit("1Gi")
 
-    # 6. Enregistrement du modèle
     register_task = register_model(
         run_id=train_task.outputs["Output"],
         mlflow_uri=mlflow_uri,
     )
     register_task.after(eval_task)
     register_task.set_memory_limit("1Gi")
+
 
 if __name__ == "__main__":
     compiler.Compiler().compile(

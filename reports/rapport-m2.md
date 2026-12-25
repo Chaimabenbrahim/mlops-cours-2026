@@ -1,45 +1,83 @@
-# Rapport comparatif — Kubeflow Pipelines vs Airflow (Lab 2)
+Rapport comparatif — Kubeflow Pipelines vs Airflow (Lab 2)
 
-**Binôme :** À compléter · **Date :** 24/12/2026 · **Machine :** Intel Core i3-10110U @ 2.10 GHz, RAM 12 Go, Windows ·
-**Dataset :** fraud-detection-20k
+Binôme : [Chaima Ben Brahim] · Date : 25/12/2026 · Machine : ASUS VivoBook X515EP (Intel Core i5-1135G7, 16 Go RAM, Windows 11) · Dataset : fraud-detection-20k
 
 ## 1. Contexte
 
-Ce laboratoire consiste à concevoir et comparer un pipeline de Machine Learning destiné à la détection des fraudes financières avec Kubeflow Pipelines (KFP) et Apache Airflow. Le pipeline comprend six étapes : ingestion des données, validation, préparation des features, entraînement du modèle, évaluation et enregistrement du modèle. Il utilise le dataset synthétique fraud-detection-20k, composé de 20 000 transactions, avec la colonne is_fraud comme variable cible et ROC-AUC comme métrique principale. Les composants KFP sont exécutés sous forme de pods Kubernetes dans le cluster local kind. Le DAG Airflow a été développé avec KubernetesPodOperator afin d'exécuter les mêmes étapes dans Kubernetes. Les deux orchestrateurs utilisent la même image Docker du projet et partagent les composants métier, le stockage S3 compatible SeaweedFS ainsi que le suivi des expériences avec MLflow.
+Ce laboratoire compare deux orchestrateurs pour un pipeline de scoring de fraude composé de six étapes : ingestion, validation, préparation des données, entraînement, évaluation et enregistrement du modèle. Le dataset fraud-detection-20k contient 20 000 transactions. Avec Kubeflow Pipelines (KFP), les étapes s'exécutent sous forme de composants dans des pods Kubernetes du cluster kind. Avec Airflow, le DAG scoring_dag utilise KubernetesPodOperator pour lancer les étapes dans des pods. Les deux orchestrateurs utilisent l'image Docker localhost:5001/scoring-pipeline:1.0.0, les mêmes scripts de traitement et les services MLflow et stockage S3. Cela permet de comparer principalement l'orchestration plutôt que deux implémentations différentes.
 
-## 2. Résultats quantitatifs
+## 2. Resultats quantitatifs
 
-| Mesure | KFP | Airflow |
-|---|---|---|
-| Installation de zéro (min) | Non mesuré | Non exécuté |
-| Temps jusqu'au premier run réussi (min) | Non mesuré | Non exécuté |
-| Durée d'un run complet (min) | Non mesurée | Non exécutée |
-| Relance avec les mêmes paramètres (min) | Non mesurée ; cache observé | Non exécutée |
-| Hot-reload : modifier un step et voir le résultat (min) | Non mesuré | Non exécuté |
-| Lignes de code propres à l'orchestrateur | À mesurer | À mesurer |
-| Mémoire consommée par l'outil (Go, docker stats) | Environ 4 Go pour l'ensemble du cluster kind et ses services | Non mesurée |
+Mesure
 
-Les mesures de durée et de taille n'ont pas toutes été relevées pendant le laboratoire. Elles ne sont donc pas estimées artificiellement. Deux exécutions KFP ont néanmoins été réalisées avec succès.
+KFP
+
+Airflow
+
+Installation de zéro (min)
+
+Non mesuré
+
+Non mesuré
+
+Temps jusqu'au premier run réussi (min)
+
+Non mesuré
+
+Non mesuré
+
+Durée d'un run complet (min)
+
+Non relevée
+
+3 min 06 s
+
+Relance avec les mêmes paramètres (min)
+
+Non chronométrée ; cache vérifié
+
+Non mesurée
+
+Hot-reload : modifier un step et voir le résultat (min)
+
+Non testé
+
+Non testé
+
+Lignes de code propres à l'orchestrateur
+
+90
+
+73
+
+Mémoire consommée par l'outil (Go, docker stats)
+
+Non isolable
+
+Environ 1,9 Gio pour les conteneurs Airflow observés
+
+Les deux orchestrateurs ont exécuté leurs six étapes avec succès. Une seconde exécution KFP a confirmé la réutilisation du cache pour l'ingestion, la validation et la préparation. Les étapes d'entraînement, d'évaluation et d'enregistrement ont été réexécutées. La mémoire KFP n'a pas pu être isolée, car ses pods partagent les conteneurs des nœuds kind avec d'autres services.
+
+Les métriques observées dans MLflow comprennent un ROC AUC de 0,9406, un F1 de 0,5714, une précision de 0,8406, un rappel de 0,4328 et un coût métier de 261.
 
 ## 3. Analyse qualitative
 
-### Developer experience
+Developer experience
 
-KFP facilite la construction d'un pipeline ML grâce à ses composants, ses entrées et sorties typées et son interface graphique. La compilation du pipeline en YAML permet de le versionner et de le redéployer. Airflow propose une approche basée sur les DAGs Python, avec une bonne lisibilité des dépendances entre tâches. Son KubernetesPodOperator permet d'exécuter les étapes dans des pods Kubernetes.
+KFP offre une interface visuelle pratique pour suivre les composants, leurs entrées et sorties, ainsi que les exécutions et le cache. Airflow propose une définition du DAG en Python, lisible et flexible, avec une interface claire pour déclencher les tâches et suivre leur état. KFP demande de comprendre les composants et la compilation du pipeline ; Airflow demande de maîtriser les DAG et les opérateurs.
 
-### Scaling
+Scaling
 
-KFP s'intègre naturellement à Kubernetes : chaque composant peut disposer de ressources CPU et mémoire spécifiques et être exécuté dans un environnement isolé. Airflow permet également de distribuer les tâches avec KubernetesPodOperator. Cependant, le parallélisme et la montée en charge dépendent de la configuration de l'orchestrateur et des ressources disponibles.
+Les deux solutions s'appuient sur Kubernetes pour exécuter les tâches dans des pods. Elles peuvent donc bénéficier des ressources et de l'élasticité du cluster. KFP est orienté pipelines ML et facilite la gestion des artefacts et du cache. Airflow est plus généraliste et convient à l'orchestration de workflows variés.
 
-### Debugging
+Debugging
 
-
-KFP fournit une interface permettant de suivre les étapes, leur statut et leurs logs. Les deux exécutions réalisées ont réussi. La seconde exécution a réutilisé le cache pour les étapes d'ingestion, de validation et de préparation, tandis que l'entraînement, l'évaluation et l'enregistrement ont été réexécutés. Airflow propose également une interface de suivi des tâches et de consultation des logs, mais son comportement n'a pas été testé en exécution dans ce laboratoire.
+KFP permet d'inspecter les journaux et l'état de chaque composant depuis son interface. Airflow donne accès aux logs de chaque tâche et facilite l'identification de l'étape en échec. Dans les deux cas, MLflow apporte la traçabilité des expériences et des modèles.
 
 ## 4. Recommandation
 
-KFP est particulièrement adapté aux projets de Machine Learning nécessitant des pipelines reproductibles, du caching, le suivi des artefacts et une intégration native avec Kubernetes. Airflow convient davantage à l'orchestration de workflows de données plus généraux, intégrant plusieurs systèmes et traitements. Le choix dépend donc du besoin : KFP pour des workflows ML structurés et Airflow pour des orchestrations de données polyvalentes. Dans les deux cas, les ressources de l'infrastructure doivent être suffisantes.
+Je recommande KFP pour les workflows de machine learning exécutés sur Kubernetes, notamment lorsque le suivi des artefacts, le cache et la reproductibilité sont importants. Airflow est préférable pour orchestrer des workflows plus larges, qui peuvent intégrer des traitements ML mais aussi des tâches de données et des services externes. Le choix dépend donc du besoin : pipeline ML spécialisé avec KFP, orchestration généraliste avec Airflow.
 
 ## 5. Limites de la comparaison
 
-Cette comparaison présente plusieurs limites. Airflow n'a pas été démarré ni exécuté sur la machine, car les ressources mémoire disponibles étaient insuffisantes pour ajouter ce service sans risquer de perturber le cluster Kubernetes existant. Son DAG a toutefois été créé et sa syntaxe Python vérifiée. Les durées d'exécution, les temps d'installation, le hot-reload et la consommation mémoire propre à chaque orchestrateur n'ont donc pas pu être comparés équitablement. Enfin, les tests ont été réalisés sur un cluster Kubernetes local kind et non sur une infrastructure cloud de production comme GKE. Une expérimentation sur une machine plus puissante serait nécessaire pour compléter cette comparaison.
+Ce laboratoire ne permet pas de conclure sur les performances à grande échelle ni sur le coût réel en production. Les temps d'installation, de premier lancement, de hot-reload et plusieurs durées d'exécution n'ont pas été chronométrés. La mémoire KFP n'a pas pu être mesurée indépendamment des nœuds kind. Enfin, les deux outils ont été testés sur une seule machine et un seul dataset ; les résultats ne sont donc pas généralisables à tous les environnements.
