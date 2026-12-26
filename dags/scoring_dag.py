@@ -3,9 +3,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from airflow.sdk import DAG
-from kubernetes.client import models as k8s
 
 # Même image et même version que pipelines/components.py
 IMAGE = "localhost:5001/scoring-pipeline:1.0.1"
@@ -19,13 +17,15 @@ ENV = {
     "AWS_DEFAULT_REGION": "us-east-1",
 }
 
-S3_CREDENTIALS = k8s.V1EnvFromSource(
-    secret_ref=k8s.V1SecretEnvSource(name="s3-credentials")
-)
-
 
 def stage(task_id: str, module: str, *args: str,
           xcom=False, memory="1Gi", retries=0):
+    from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
+    from kubernetes.client import models as k8s
+
+    s3_credentials = k8s.V1EnvFromSource(
+        secret_ref=k8s.V1SecretEnvSource(name="s3-credentials")
+    )
 
     return KubernetesPodOperator(
         task_id=task_id,
@@ -42,7 +42,7 @@ def stage(task_id: str, module: str, *args: str,
             *args
         ],
         env_vars=ENV,
-        env_from=[S3_CREDENTIALS],
+        env_from=[s3_credentials],
         container_resources=k8s.V1ResourceRequirements(
             requests={"cpu": "250m", "memory": "512Mi"},
             limits={"memory": memory}
