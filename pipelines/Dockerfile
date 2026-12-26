@@ -1,20 +1,24 @@
-
 FROM python:3.12-slim
 
 WORKDIR /app
 
+# Installation des dépendances
 COPY pipelines/requirements.txt /tmp/requirements.txt
 
 RUN pip install --no-cache-dir --root-user-action=ignore -r /tmp/requirements.txt \
     && pip install --no-cache-dir --root-user-action=ignore --no-deps kfp==2.17.0
 
+# Code du projet et contrat de validation
 COPY dataset.yaml params.yaml ./
 COPY src/ src/
+COPY gx/ gx/
+COPY tests/ tests/
 COPY pipelines/__init__.py pipelines/stage.py pipelines/
 
 ENV PYTHONPATH=/app \
     DATASET_CONFIG=/app/dataset.yaml \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    DO_NOT_TRACK=true
 
 ARG VERSION=dev
 

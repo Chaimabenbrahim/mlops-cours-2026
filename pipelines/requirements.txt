@@ -9,3 +9,8 @@ pyarrow==25.0.1
 pyyaml==6.0.3
 boto3==1.43.106
 huggingface_hub
+# Lab 3 : validation des données et du modèle
+great-expectations==1.23.2
+evidently==0.7.23
+scipy==1.18.1
+pytest==9.1.1

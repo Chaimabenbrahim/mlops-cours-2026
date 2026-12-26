@@ -50,7 +50,7 @@ def scoring_pipeline(
     validate_task = validate_data(
         raw_data=ingest_task.outputs["raw_data"]
     )
-    validate_task.set_memory_limit("512Mi")
+    validate_task.set_memory_limit("1Gi")
 
     # 3. Préparation des données
     prep_task = prepare_features(

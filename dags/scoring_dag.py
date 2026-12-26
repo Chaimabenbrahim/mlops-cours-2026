@@ -8,7 +8,7 @@ from airflow.sdk import DAG
 from kubernetes.client import models as k8s
 
 # Même image et même version que pipelines/components.py
-IMAGE = "localhost:5001/scoring-pipeline:1.0.1"
+IMAGE = "localhost:5001/scoring-pipeline:1.1.0"
 
 WORKSPACE = "s3://airflow-data/scoring/{{ run_id }}"
 
