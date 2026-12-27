@@ -1,0 +1,13 @@
+invariance:
+  - column: language
+    max_flip_rate: 0.05
+directional:
+  - column: transaction_amount_usd
+    factor: 1.5
+    expect: increase
+  - column: txn_count_30d
+    factor: 1.5
+    expect: increase
+tolerance: 0.05
+max_violation_rate: 0.05
+min_group_size: 30

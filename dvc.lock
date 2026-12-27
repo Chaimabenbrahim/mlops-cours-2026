@@ -105,8 +105,8 @@ stages:
       size: 8419
     - path: src/train.py
       hash: md5
-      md5: 828967353b093b8123180d32ce06b159
-      size: 7470
+      md5: 736b9955bf338a86f104a2abb7c06d7d
+      size: 8690
     params:
       params.yaml:
         train:
@@ -122,13 +122,13 @@ stages:
           primary: roc_auc
           promotion_threshold: 0.7
           cost_matrix:
-            false_negative: 1
+            false_negative: 5
             false_positive: 1
     outs:
     - path: models/model
       hash: md5
-      md5: f84c062d5b5057553a9150aa0ba09ae9.dir
-      size: 6761980
+      md5: 3f7e9230bef430629661c098aea3cd4b.dir
+      size: 6761996
       nfiles: 5
   evaluate:
     cmd: uv run python -m src.evaluate
@@ -139,27 +139,27 @@ stages:
       size: 225653
     - path: models/model
       hash: md5
-      md5: f84c062d5b5057553a9150aa0ba09ae9.dir
-      size: 6761980
+      md5: 3f7e9230bef430629661c098aea3cd4b.dir
+      size: 6761996
       nfiles: 5
     - path: src/evaluate.py
       hash: md5
-      md5: ea550ab0733ff7021e8ca2bf8b4c543f
-      size: 1489
+      md5: 4bf9db7a56f9c6adab9d9c6b83c0f46b
+      size: 1451
     - path: src/train.py
       hash: md5
-      md5: 828967353b093b8123180d32ce06b159
-      size: 7470
+      md5: 736b9955bf338a86f104a2abb7c06d7d
+      size: 8690
     params:
       dataset.yaml:
         metrics:
           primary: roc_auc
           promotion_threshold: 0.7
           cost_matrix:
-            false_negative: 1
+            false_negative: 5
             false_positive: 1
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 1a536c4f9272f25392224858b05f40ba
-      size: 348
+      md5: ba740c9872bcb8f8f28c691385b8dc40
+      size: 308
