@@ -1,17 +1,17 @@
 {
-  "roc_auc": 0.8866,
-  "average_precision": 0.3844,
-  "f1": 0.25,
-  "precision": 0.46,
-  "recall": 0.1716,
-  "accuracy": 0.8965,
-  "business_cost": 414.0,
-  "decision_threshold": 0.8995,
+  "roc_auc": 0.9406,
+  "average_precision": 0.7043,
+  "f1": 0.5402,
+  "precision": 0.4032,
+  "recall": 0.8184,
+  "accuracy": 0.86,
+  "business_cost": 852.0,
+  "decision_threshold": 0.1667,
   "confusion": {
-    "tn": 3517,
-    "fp": 81,
-    "fn": 333,
-    "tp": 69
+    "tn": 3111,
+    "fp": 487,
+    "fn": 73,
+    "tp": 329
   },
   "n_test": 4000
 }
