@@ -11,3 +11,14 @@ train:
   max_depth: 3
   learning_rate: 0.1
   random_state: 42
+
+drift:
+  ks_alpha: 0.05
+  psi_threshold: 0.25
+  drift_share: 0.1
+  simulation:
+    scale:
+      transaction_amount_usd: 3.0
+      fee_amount_usd: 3.0
+    shift:
+      sender_age: -10
