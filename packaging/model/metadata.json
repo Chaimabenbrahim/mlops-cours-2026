@@ -1,0 +1,30 @@
+{
+  "dataset": "fraud-detection-20k",
+  "model_name": "scoring-model",
+  "model_alias": "champion",
+  "model_version": "8",
+  "run_id": "82920642c7fb456a98d7997ce7d37eeb",
+  "target": "is_fraud",
+  "positive_class": "1",
+  "threshold": 0.1667,
+  "threshold_source": "param decision_threshold du run",
+  "features": {
+    "numeric": [
+      "transaction_amount_usd",
+      "fee_amount_usd",
+      "sender_age",
+      "hour_of_day",
+      "day_of_week",
+      "days_since_last_txn",
+      "account_age_days",
+      "txn_count_30d"
+    ],
+    "categorical": [
+      "language",
+      "instrument"
+    ]
+  },
+  "onnx_opset": 17,
+  "onnx_sha256": "cd0319677e071cb41b4336e93b24c2ed355702f79af62ae1f3001842240d2474",
+  "exported_at": "2026-12-27T23:32:42+00:00"
+}
