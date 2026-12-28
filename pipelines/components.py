@@ -1,29 +1,31 @@
 
-"""Composants KFP du pipeline de scoring (Lab 2).
+"""Composants KFP du pipeline de scoring (Lab 2 et Lab 3).
 
-Chaque composant tourne dans l'image « projet » PIPELINE_IMAGE (pipelines/Dockerfile), qui
-contient le code du Lab 1. Un composant relie ses artefacts typés (Dataset, Model, Metrics)
-aux fichiers d'une stage, puis lance la commande python -m src.<étape> grâce à
-pipelines/stage.py.
+Chaque composant tourne dans l'image PIPELINE_IMAGE et relie ses artefacts
+KFP aux fichiers utilisés par les étapes métier du projet.
 """
 
 import os
 
 from kfp import dsl
-from kfp.dsl import Artifact, ClassificationMetrics, Dataset, HTML, Input, Metrics, Model, Output
-
-# Image construite et poussée à l'étape 2.4.
-PIPELINE_IMAGE = os.getenv(
-    "PIPELINE_IMAGE", "localhost:5001/scoring-pipeline:1.2.0"
+from kfp.dsl import (
+    HTML,
+    Artifact,
+    ClassificationMetrics,
+    Dataset,
+    Input,
+    Markdown,
+    Metrics,
+    Model,
+    Output,
 )
 
-# Serveur MLflow du cours vu depuis un pod Kubernetes.
+PIPELINE_IMAGE = os.getenv("PIPELINE_IMAGE", "localhost:5001/scoring-pipeline:1.3.1")
 MLFLOW_URI = "http://mlflow.mlflow:5000"
 
 
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
 def ingest_data(raw_data: Output[Dataset]) -> None:
-    """Télécharge le dataset brut."""
     import pandas as pd
 
     from pipelines.stage import run_stage
@@ -37,7 +39,6 @@ def ingest_data(raw_data: Output[Dataset]) -> None:
     raw_data.metadata["md5"] = file_md5(raw_data.path)
 
 
-
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
 def validate_data(
     raw_data: Input[Dataset],
@@ -45,7 +46,7 @@ def validate_data(
     html: Output[HTML],
     checks: Output[Metrics],
 ) -> None:
-    """Valide les données et publie les rapports JSON et HTML."""
+    """Gate : suite Great Expectations ; un échec arrête le run."""
     import json
     from pathlib import Path
 
@@ -57,13 +58,9 @@ def validate_data(
     run_stage(
         "src.validate_data",
         inputs={cfg.raw_path: raw_data.path},
-        outputs={
-            str(REPORT_JSON): report.path,
-            str(REPORT_HTML): html.path,
-        },
+        outputs={str(REPORT_JSON): report.path, str(REPORT_HTML): html.path},
     )
-
-    summary = json.loads(Path(report.path).read_text())
+    summary = json.loads(Path(report.path).read_text(encoding="utf-8"))
     for name in ("n_checks", "n_failed", "rows", "positive_rate"):
         checks.log_metric(name, summary[name])
 
@@ -74,7 +71,6 @@ def prepare_features(
     train_data: Output[Dataset],
     test_data: Output[Dataset],
 ) -> None:
-    """Prépare les données et crée les ensembles train/test."""
     import pandas as pd
 
     from pipelines.stage import run_stage
@@ -85,16 +81,69 @@ def prepare_features(
     run_stage(
         "src.prepare",
         inputs={cfg.raw_path: raw_data.path},
-        outputs={
-            str(TRAIN_CSV): train_data.path,
-            str(TEST_CSV): test_data.path,
-        },
+        outputs={str(TRAIN_CSV): train_data.path, str(TEST_CSV): test_data.path},
     )
-
     for split in (train_data, test_data):
         y = cfg.encode_target(pd.read_csv(split.path)[cfg.target])
         split.metadata["rows"] = len(y)
         split.metadata["positive_rate"] = round(float(y.mean()), 4)
+
+
+@dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
+def detect_drift(
+    reference_data: Input[Dataset],
+    current_data: Input[Dataset],
+    report: Output[Artifact],
+    table: Output[Markdown],
+    html: Output[HTML],
+    drift: Output[Metrics],
+    ks_alpha: float,
+    psi_threshold: float,
+    drift_share: float,
+    fail_on_drift: bool,
+) -> bool:
+    """Détecte le drift entre les données de référence et les données courantes."""
+    import json
+    from pathlib import Path
+
+    from pipelines.stage import run_stage
+    from src.detect_drift import REPORT_HTML, REPORT_JSON, REPORT_MD
+
+    reference = "data/drift/reference.csv"
+    current = "data/drift/current.csv"
+
+    run_stage(
+        "src.detect_drift",
+        args=[
+            reference,
+            current,
+            "--ks-alpha", ks_alpha,
+            "--psi-threshold", psi_threshold,
+            "--drift-share", drift_share,
+            *([] if fail_on_drift else ["--no-fail"]),
+        ],
+        inputs={
+            reference: reference_data.path,
+            current: current_data.path,
+        },
+        outputs={
+            str(REPORT_JSON): report.path,
+            str(REPORT_MD): table.path,
+            str(REPORT_HTML): html.path,
+        },
+    )
+
+    summary = json.loads(Path(report.path).read_text(encoding="utf-8"))
+
+    for name in ("n_columns", "n_drifted", "share_drifted"):
+        drift.log_metric(name, summary[name])
+
+    drift.log_metric(
+        "evidently_drifted_columns",
+        summary["evidently"]["drifted_columns"],
+    )
+
+    return bool(summary["drift_detected"])
 
 
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
@@ -113,7 +162,6 @@ def train_model(
     mlflow_uri: str,
     kfp_run_id: str,
 ) -> str:
-    """Entraîne le modèle et renvoie l'identifiant du run MLflow."""
     from mlflow import MlflowClient
     from mlflow.models import Model as MlflowModel
 
@@ -125,13 +173,9 @@ def train_model(
     run_stage(
         "src.train",
         args=[
-            "--model", model_type,
-            "--C", C,
-            "--class_weight", class_weight,
-            "--n_estimators", n_estimators,
-            "--max_depth", max_depth,
-            "--learning_rate", learning_rate,
-            "--random_state", random_state,
+            "--model", model_type, "--C", C, "--class_weight", class_weight,
+            "--n_estimators", n_estimators, "--max_depth", max_depth,
+            "--learning_rate", learning_rate, "--random_state", random_state,
         ],
         inputs={
             cfg.raw_path: raw_data.path,
@@ -141,16 +185,12 @@ def train_model(
         outputs={str(MODEL_DIR): model.path},
         env={"MLFLOW_TRACKING_URI": mlflow_uri, "LAUNCHED_BY": "kfp"},
     )
-
     metadata = MlflowModel.load(model.path).metadata
     run_id = metadata["mlflow_run_id"]
     MlflowClient(mlflow_uri).set_tag(run_id, "kfp_run_id", kfp_run_id)
-
     model.metadata["mlflow_run_id"] = run_id
     model.metadata["model_type"] = model_type
-    model.metadata["decision_threshold"] = round(
-        metadata["decision_threshold"], 4
-    )
+    model.metadata["decision_threshold"] = round(metadata["decision_threshold"], 4)
     return run_id
 
 
@@ -164,7 +204,6 @@ def evaluate_model(
     run_id: str,
     mlflow_uri: str,
 ) -> float:
-    """Évalue le modèle et publie les métriques."""
     import json
     from pathlib import Path
 
@@ -179,98 +218,26 @@ def evaluate_model(
     cfg = load_config()
     run_stage(
         "src.evaluate",
-        inputs={
-            str(MODEL_DIR): model.path,
-            str(TEST_CSV): test_data.path,
-        },
+        inputs={str(MODEL_DIR): model.path, str(TEST_CSV): test_data.path},
         outputs={str(METRICS_JSON): report.path},
     )
-
-    results = json.loads(Path(report.path).read_text())
+    results = json.loads(Path(report.path).read_text(encoding="utf-8"))
     for name, value in results.items():
         if isinstance(value, int | float):
             metrics.log_metric(name, value)
 
     positive = str(cfg.positive_class)
-    others = sorted(
-        set(pd.read_csv(test_data.path)[cfg.target].astype(str)) - {positive}
-    )
+    others = sorted(set(pd.read_csv(test_data.path)[cfg.target].astype(str)) - {positive})
     negative = others[0] if len(others) == 1 else f"non {positive}"
-
     c = results["confusion"]
     confusion.log_confusion_matrix(
         [negative, positive],
         [[c["tn"], c["fp"]], [c["fn"], c["tp"]]],
     )
-
     MlflowClient(mlflow_uri).log_dict(run_id, results, str(METRICS_JSON))
     return float(results[cfg.primary_metric])
 
 
-@dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
-def register_model(run_id: str, mlflow_uri: str) -> str:
-    """Enregistre le modèle dans MLflow."""
-    from mlflow import MlflowClient
-
-    from pipelines.stage import run_stage
-    from src.promote import MODEL_NAME
-
-    run_stage(
-        "src.promote",
-        args=["--run-id", run_id],
-        env={"MLFLOW_TRACKING_URI": mlflow_uri},
-    )
-
-    versions = MlflowClient(mlflow_uri).search_model_versions(
-        f"name = '{MODEL_NAME}' and run_id = '{run_id}'"
-    )
-    return str(versions[0].version)
-
-
-from kfp.dsl import HTML, Artifact, Dataset, Input, Markdown, Metrics, Output  # noqa: E402
-
-
-# pipelines/components.py — à ajouter après prepare_features
-@dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
-def detect_drift(
-    reference_data: Input[Dataset],
-    current_data: Input[Dataset],
-    report: Output[Artifact],
-    table: Output[Markdown],
-    html: Output[HTML],
-    drift: Output[Metrics],
-    ks_alpha: float,
-    psi_threshold: float,
-    drift_share: float,
-    fail_on_drift: bool,
-) -> bool:
-    """Gate : python -m src.detect_drift ; renvoie True si les données courantes dérivent."""
-    import json
-    from pathlib import Path
-
-    from pipelines.stage import run_stage
-    from src.detect_drift import REPORT_HTML, REPORT_JSON, REPORT_MD
-
-    reference, current = "data/drift/reference.csv", "data/drift/current.csv"
-    run_stage(
-        "src.detect_drift",
-        args=[reference, current, "--ks-alpha", ks_alpha, "--psi-threshold", psi_threshold,
-              "--drift-share", drift_share, *([] if fail_on_drift else ["--no-fail"])],
-        inputs={reference: reference_data.path, current: current_data.path},
-        outputs={str(REPORT_JSON): report.path, str(REPORT_MD): table.path,
-                 str(REPORT_HTML): html.path},
-    )  # fmt: skip
-    summary = json.loads(Path(report.path).read_text())
-    for name in ("n_columns", "n_drifted", "share_drifted"):
-        drift.log_metric(name, summary[name])
-    drift.log_metric("evidently_drifted_columns", summary["evidently"]["drifted_columns"])
-    return bool(summary["drift_detected"])
-
-
-from kfp.dsl import HTML, Artifact, Dataset, Input, Markdown, Metrics, Model, Output  # noqa: E402, F811
-
-
-# pipelines/components.py — à ajouter après evaluate_model
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
 def validate_model(
     model: Input[Model],
@@ -281,7 +248,7 @@ def validate_model(
     html: Output[HTML],
     checks: Output[Metrics],
 ) -> None:
-    """Gate : python -m src.validate_model (Evidently + tests comportementaux pytest)."""
+    """Gate : validation Evidently et tests comportementaux pytest."""
     import json
     from pathlib import Path
 
@@ -291,13 +258,40 @@ def validate_model(
     from src.validate_model import REPORT_HTML, REPORT_JSON, REPORT_MD
 
     cfg = load_config()
+
     run_stage(
         "src.validate_model",
-        inputs={str(MODEL_DIR): model.path, str(TRAIN_CSV): train_data.path,
-                str(TEST_CSV): test_data.path},
-        outputs={str(REPORT_JSON): report.path, str(REPORT_MD): table.path,
-                 str(REPORT_HTML): html.path},
-    )  # fmt: skip
-    summary = json.loads(Path(report.path).read_text())
+        inputs={
+            str(MODEL_DIR): model.path,
+            str(TRAIN_CSV): train_data.path,
+            str(TEST_CSV): test_data.path,
+        },
+        outputs={
+            str(REPORT_JSON): report.path,
+            str(REPORT_MD): table.path,
+            str(REPORT_HTML): html.path,
+        },
+    )
+
+    summary = json.loads(Path(report.path).read_text(encoding="utf-8"))
+
     for name in ("n_checks", "n_failed", cfg.primary_metric):
         checks.log_metric(name, summary[name])
+
+
+@dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
+def register_model(run_id: str, mlflow_uri: str) -> str:
+    from mlflow import MlflowClient
+
+    from pipelines.stage import run_stage
+    from src.promote import MODEL_NAME
+
+    run_stage(
+        "src.promote",
+        args=["--run-id", run_id],
+        env={"MLFLOW_TRACKING_URI": mlflow_uri},
+    )
+    versions = MlflowClient(mlflow_uri).search_model_versions(
+        f"name = '{MODEL_NAME}' and run_id = '{run_id}'"
+    )
+    return str(versions[0].version)
