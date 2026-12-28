@@ -1,8 +1,11 @@
-# pipelines/scoring_pipeline.py — version de l'étape 3
-"""Pipeline KFP « scoring-pipeline » du Lab 2.
 
-ingest -> validate -> prepare -> train -> evaluate
-Les hyper-paramètres par défaut sont lus dans params.yaml à la compilation.
+"""Pipeline KFP « scoring-pipeline » du Lab 3.
+
+ingest -> validate_data -> prepare -> detect_drift -> train
+       -> evaluate -> validate_model -> register
+
+Trois gates : Great Expectations, drift et validation du modèle.
+Les hyper-paramètres par défaut sont lus dans params.yaml.
 """
 
 from pathlib import Path
@@ -12,20 +15,29 @@ from kfp import compiler, dsl, kubernetes
 
 from pipelines.components import (
     MLFLOW_URI,
+    detect_drift,
     evaluate_model,
     ingest_data,
     prepare_features,
     register_model,
     train_model,
     validate_data,
+    validate_model,
 )
 
-TRAIN = yaml.safe_load(Path("params.yaml").read_text(encoding="utf-8"))["train"]
+PARAMS = yaml.safe_load(
+    Path("params.yaml").read_text(encoding="utf-8")
+)
+TRAIN = PARAMS["train"]
+DRIFT = PARAMS["drift"]
 
 
 @dsl.pipeline(
     name="scoring-pipeline",
-    description="Credit scoring : ingest -> validate -> prepare -> train -> evaluate",
+    description=(
+        "Fraud detection : ingest -> validate -> prepare -> drift "
+        "-> train -> evaluate -> validate_model -> register"
+    ),
 )
 def scoring_pipeline(
     model_type: str = TRAIN["model"],
@@ -36,19 +48,44 @@ def scoring_pipeline(
     learning_rate: float = TRAIN["learning_rate"],
     random_state: int = TRAIN["random_state"],
     mlflow_uri: str = MLFLOW_URI,
+    ks_alpha: float = DRIFT["ks_alpha"],
+    psi_threshold: float = DRIFT["psi_threshold"],
+    drift_share: float = DRIFT["drift_share"],
 ):
+    # Ingestion des données
     ingest_task = ingest_data()
-    ingest_task.set_retry(num_retries=3, backoff_duration="30s")
+    ingest_task.set_retry(
+        num_retries=3,
+        backoff_duration="30s",
+    )
     ingest_task.set_cpu_limit("500m").set_memory_limit("512Mi")
     kubernetes.set_timeout(ingest_task, 600)
 
-    validate_task = validate_data(raw_data=ingest_task.outputs["raw_data"])
-    validate_task.set_memory_limit("512Mi")
+    # Gate 1 : validation Great Expectations
+    validate_task = validate_data(
+        raw_data=ingest_task.outputs["raw_data"]
+    )
+    validate_task.set_memory_limit("1Gi")
 
-    prep_task = prepare_features(raw_data=ingest_task.outputs["raw_data"])
+    # Préparation des données
+    prep_task = prepare_features(
+        raw_data=ingest_task.outputs["raw_data"]
+    )
     prep_task.after(validate_task)
     prep_task.set_memory_limit("1Gi")
 
+    # Gate 2 : détection du drift
+    drift_task = detect_drift(
+        reference_data=prep_task.outputs["train_data"],
+        current_data=prep_task.outputs["test_data"],
+        ks_alpha=ks_alpha,
+        psi_threshold=psi_threshold,
+        drift_share=drift_share,
+        fail_on_drift=True,
+    )
+    drift_task.set_memory_limit("1Gi")
+
+    # Entraînement du modèle
     train_task = train_model(
         raw_data=ingest_task.outputs["raw_data"],
         train_data=prep_task.outputs["train_data"],
@@ -63,11 +100,13 @@ def scoring_pipeline(
         mlflow_uri=mlflow_uri,
         kfp_run_id=dsl.PIPELINE_JOB_ID_PLACEHOLDER,
     )
+    train_task.after(drift_task)
     train_task.set_cpu_request("500m").set_cpu_limit("2")
     train_task.set_memory_request("512Mi").set_memory_limit("2Gi")
     kubernetes.set_timeout(train_task, 1800)
     train_task.set_caching_options(enable_caching=False)
 
+    # Évaluation du modèle
     eval_task = evaluate_model(
         model=train_task.outputs["model"],
         test_data=prep_task.outputs["test_data"],
@@ -76,11 +115,21 @@ def scoring_pipeline(
     )
     eval_task.set_memory_limit("1Gi")
 
+    # Gate 3 : validation Evidently + tests comportementaux
+    validation_model_task = validate_model(
+        model=train_task.outputs["model"],
+        train_data=prep_task.outputs["train_data"],
+        test_data=prep_task.outputs["test_data"],
+    )
+    validation_model_task.after(eval_task)
+    validation_model_task.set_memory_limit("2Gi")
+
+    # Enregistrement uniquement si tous les gates sont réussis
     register_task = register_model(
         run_id=train_task.outputs["Output"],
         mlflow_uri=mlflow_uri,
     )
-    register_task.after(eval_task)
+    register_task.after(validation_model_task)
     register_task.set_memory_limit("1Gi")
 
 

@@ -39,7 +39,7 @@ metrics:
   primary: roc_auc
   promotion_threshold: 0.70
   cost_matrix:
-    false_negative: 1
+    false_negative: 5
     false_positive: 1
 
 split:

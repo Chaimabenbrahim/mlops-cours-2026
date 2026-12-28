@@ -1,3 +1,4 @@
+
 """Exécute une étape du projet (python -m src.<étape>) pour un orchestrateur.
 
 Une étape = une stage de dvc.yaml : des entrées (deps), une commande, des sorties (outs).
@@ -50,18 +51,26 @@ def run_stage(module: str, args=(), inputs=None, outputs=None, env=None) -> None
     with tempfile.TemporaryDirectory(prefix="stage-") as tmp:
         work = Path(tmp)
         copy(ROOT / "dataset.yaml", work / "dataset.yaml")
-        for name in ("src",):
+
+        # Copier le code source et la suite Great Expectations.
+        for name in ("src", "gx", "tests"):
             copy(ROOT / name, work / name)
+
         for name in ("params.yaml",):
             copy(ROOT / name, work / name)
 
         for dst, src in (inputs or {}).items():
             copy(src, work / dst)
 
-        execute(module, args, work, env)
-
-        for src, dst in (outputs or {}).items():
-            copy(work / src, dst)
+        # Copier les sorties même si l'étape échoue,
+        # afin de conserver les rapports de validation.
+        try:
+            execute(module, args, work, env)
+        finally:
+            for src, dst in (outputs or {}).items():
+                source = work / src
+                if source.exists():
+                    copy(source, dst)
 
         print(f"Étape {module} terminée.", flush=True)
 

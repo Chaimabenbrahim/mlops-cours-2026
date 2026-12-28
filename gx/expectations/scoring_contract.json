@@ -1,0 +1,521 @@
+{
+  "expectations": [
+    {
+      "id": "bb277d83-7274-4c8e-97de-dd3a9abab542",
+      "kwargs": {
+        "column_set": [
+          "transaction_amount_usd",
+          "fee_amount_usd",
+          "sender_age",
+          "hour_of_day",
+          "day_of_week",
+          "days_since_last_txn",
+          "account_age_days",
+          "txn_count_30d",
+          "language",
+          "instrument",
+          "is_fraud"
+        ],
+        "exact_match": false
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_table_columns_to_match_set"
+    },
+    {
+      "id": "919020ed-26da-4558-bfc8-00b34b10ae21",
+      "kwargs": {
+        "min_value": 1600
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_table_row_count_to_be_between"
+    },
+    {
+      "id": "0e165d5c-beb8-41e5-b4a8-209bb26b0a72",
+      "kwargs": {
+        "column": "transaction_amount_usd"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "ef280ecc-2a29-44b7-90fb-89ae8ed021d8",
+      "kwargs": {
+        "column": "transaction_amount_usd",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "23a33a2e-8039-4c7b-88e4-8fe9a4093bfa",
+      "kwargs": {
+        "column": "fee_amount_usd"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "15344747-84ad-4169-9aa0-9ed7add081e5",
+      "kwargs": {
+        "column": "fee_amount_usd",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "10becd2d-9337-4bbd-ab38-6e66a9e36b08",
+      "kwargs": {
+        "column": "sender_age"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "dcb39d17-170a-424f-bdc4-2888f35cf7c9",
+      "kwargs": {
+        "column": "sender_age",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "ec81e70f-420b-4d13-aec5-1eb665078005",
+      "kwargs": {
+        "column": "hour_of_day"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "f4a7d909-ce7f-4f44-9d58-24d98f866bf8",
+      "kwargs": {
+        "column": "hour_of_day",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "b8c76484-3c36-4869-9f9e-37766978ff4e",
+      "kwargs": {
+        "column": "day_of_week"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "3adbbddd-9ea0-47a9-81e3-b4738caacc1c",
+      "kwargs": {
+        "column": "day_of_week",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "55a462b7-ddfb-4e90-9501-a45f7f6154cd",
+      "kwargs": {
+        "column": "days_since_last_txn"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "3e2616e6-65b4-4a8a-aa2f-24ddbf1eb393",
+      "kwargs": {
+        "column": "days_since_last_txn",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "bce38d8d-a101-407f-9f79-08c2a70b2f6b",
+      "kwargs": {
+        "column": "account_age_days"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "efca0d19-83f4-4fc1-9cec-2632dfd31242",
+      "kwargs": {
+        "column": "account_age_days",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "a3e559b7-f090-4762-99b3-47ea233ad5ff",
+      "kwargs": {
+        "column": "txn_count_30d"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "d1d16095-25d1-41ca-98d8-947c7a932cb1",
+      "kwargs": {
+        "column": "txn_count_30d",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "5e86437f-93fa-42fe-82e2-996a2aaa6f1d",
+      "kwargs": {
+        "column": "language"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "39aad40a-42a0-4d16-8917-276e3e2790f8",
+      "kwargs": {
+        "column": "language",
+        "type_list": [
+          "object",
+          "str",
+          "string",
+          "category"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "9b1e5e4d-d9b8-4148-aa96-572cb00bff80",
+      "kwargs": {
+        "column": "instrument"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "a8e5e4bc-2746-44f9-8dfb-4ccebcf19202",
+      "kwargs": {
+        "column": "instrument",
+        "type_list": [
+          "object",
+          "str",
+          "string",
+          "category"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "510d2b3e-df2f-49e2-8504-214f04c95fd9",
+      "kwargs": {
+        "column": "is_fraud"
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_not_be_null"
+    },
+    {
+      "id": "b5c0c020-bcf5-4bdd-9621-e7811ae6b87e",
+      "kwargs": {
+        "column": "is_fraud",
+        "type_list": [
+          "int64",
+          "int32",
+          "float64",
+          "float32",
+          "Int64",
+          "Float64"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_type_list"
+    },
+    {
+      "id": "20683940-2392-4e8f-a048-57e4801ad0e0",
+      "kwargs": {
+        "column": "transaction_amount_usd",
+        "max_value": 199995.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "65d63a7e-7597-449f-90d7-97766246eca1",
+      "kwargs": {
+        "column": "fee_amount_usd",
+        "max_value": 100000.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "9142e46d-736f-43cc-b3ad-c61f69daf03b",
+      "kwargs": {
+        "column": "sender_age",
+        "max_value": 112.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "1bf1d621-5c43-4914-a028-11f8bb92a021",
+      "kwargs": {
+        "column": "hour_of_day",
+        "max_value": 46.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "a92bc7f3-0418-4d00-9c8c-b2909f342255",
+      "kwargs": {
+        "column": "day_of_week",
+        "max_value": 12.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "91432214-66e2-4bcf-a211-d81fe4c33f7b",
+      "kwargs": {
+        "column": "days_since_last_txn",
+        "max_value": 180.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "e8208f8a-c797-4414-98f4-bd1bdb9004fc",
+      "kwargs": {
+        "column": "account_age_days",
+        "max_value": 3999.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "eb2ce9c5-a855-4b8e-bf89-85ae1f8fd8b4",
+      "kwargs": {
+        "column": "txn_count_30d",
+        "max_value": 200.0,
+        "min_value": 0.0,
+        "mostly": 0.99
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_between"
+    },
+    {
+      "id": "c8c94a25-2a11-489c-89ad-5a72dbc1aea2",
+      "kwargs": {
+        "column": "language",
+        "mostly": 0.99,
+        "value_set": [
+          "en",
+          "es",
+          "hi",
+          "ht",
+          "ta",
+          "vi",
+          "yo"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    },
+    {
+      "id": "6c405f79-9fd2-46e9-8b2b-4a6ff52f4b64",
+      "kwargs": {
+        "column": "instrument",
+        "mostly": 0.99,
+        "value_set": [
+          "Bank account opening",
+          "Bank debit card",
+          "Bill pay kiosk",
+          "Cash (informal)",
+          "Cash pickup",
+          "CashApp",
+          "Check cashing service",
+          "Credit application",
+          "DoorDash direct deposit",
+          "EIN business registration",
+          "Fake immigration consultancy",
+          "Green Dot card",
+          "Hawala",
+          "ITIN tax filing",
+          "Money order",
+          "MoneyGram",
+          "Mortgage application",
+          "NetSpend",
+          "PayPal",
+          "Payday loan",
+          "Prepaid Visa/Mastercard",
+          "Prepaid card",
+          "Remitly",
+          "Small business loan",
+          "Uber instant pay",
+          "Venmo",
+          "Western Union",
+          "Wire transfer (bank)",
+          "Xoom",
+          "Zelle"
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    },
+    {
+      "id": "fa26483e-d9e2-46b0-a6f2-1956fac782bd",
+      "kwargs": {
+        "column": "is_fraud",
+        "value_set": [
+          0,
+          1
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    },
+    {
+      "description": "Au moins 5% de \u00ab 1 \u00bb",
+      "id": "b82dc204-42e3-45c6-be47-c57de66d03d7",
+      "kwargs": {
+        "column": "is_fraud",
+        "mostly": 0.05,
+        "value_set": [
+          1
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    },
+    {
+      "description": "Au plus 20% de \u00ab 1 \u00bb",
+      "id": "1866a440-7c98-4681-a4a8-3597a88d555a",
+      "kwargs": {
+        "column": "is_fraud",
+        "mostly": 0.799,
+        "value_set": [
+          0
+        ]
+      },
+      "meta": {},
+      "severity": "critical",
+      "type": "expect_column_values_to_be_in_set"
+    }
+  ],
+  "id": "d0e1750b-87d1-4c5c-931a-ccde9d159c2f",
+  "meta": {
+    "great_expectations_version": "1.23.2"
+  },
+  "name": "scoring_contract",
+  "notes": null
+}
