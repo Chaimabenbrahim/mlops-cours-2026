@@ -1,35 +1,50 @@
-﻿# Rapport Lab 4 : packaging du modèle de détection de fraude
+# Rapport — Lab 4 : packaging du modèle
 
-Modèle : scoring-model version 8 (gradient boosting, ROC AUC 0,941), seuil de décision 0,167.
+**Binôme :** TODO  
+**Dataset :** `fraud-detection-20k`  
+**Modèle :** `scoring-model` — Version 8
 
-## Comparatif des tailles
+## 1. Comparatif des tailles
 
-| Image | Sur le disque | Compressée | CVE HIGH | CVE CRITICAL | Total |
-|---|---|---|---|---|---|
-| naive | 2,88 Go | 911 Mo | 450 | 7 | 457 |
-| bentoml | 1,42 Go | 360 Mo | 208 | 4 | 212 |
-| optimized | 536 Mo | 125 Mo | 53 | 0 | 53 |
+| Image | Taille (CONTENT SIZE) | CVE HIGH | CVE CRITICAL | Total |
+|---|---:|---:|---:|---:|
+| `scoring-api:naive` | 594 MB | 452 | 6 | 458 |
+| `scoring-api:optimized` | 125 MB | 53 | 0 | 53 |
+| `scoring-api:bentoml` | 360 MB | 210 | 3 | 213 |
 
-## Comparatif des latences
+L'image optimisée est la plus légère. Elle réduit également fortement le nombre de vulnérabilités détectées par Trivy.
+
+## 2. Comparatif des latences
+
+Benchmark réalisé avec 1000 appels par backend après 10 appels de chauffe.
 
 | Backend | P50 (ms) | P95 (ms) | P99 (ms) |
-|---|---|---|---|
-| scikit-learn, 1 ligne | 6,699 | 10,476 | 13,989 |
-| ONNX Runtime, 1 ligne | 0,120 | 0,239 | 0,481 |
-| ONNX Runtime, lot de 100 | 0,582 | 0,884 | 1,252 |
+|---|---:|---:|---:|
+| sklearn_pipeline | 8.931 | 10.519 | 11.668 |
+| onnx_python | 0.111 | 0.153 | 0.676 |
+| onnx_batch_100 | 0.551 | 1.290 | 3.266 |
 
-## Interprétation
+Accélération ONNX par rapport à Scikit-learn (P50, une ligne) : **x80.3**.
 
-L'image optimisée est plus petite car elle part de python:3.12-slim, utilise un build multi-stage et ne copie que les fichiers utiles au service. Elle n'embarque ni MLflow ni scikit-learn. L'image naïve copie tout le dépôt, y compris potentiellement le fichier .env et ses identifiants, et tourne en root : elle ne doit jamais être publiée.
+## 3. Interprétation
 
-ONNX est environ 56 fois plus rapide en médiane pour une ligne, car il évite le surcoût de pandas et du pipeline scikit-learn. La vérification sur 4 000 lignes donne les mêmes décisions dans 100 % des cas.
+- **Taille de l'image optimisée :** elle utilise une image Python slim et une construction Docker multi-stage. Seules les dépendances nécessaires à l'exécution sont conservées.
+- **Performance ONNX :** ONNX réduit le surcoût d'exécution par rapport au pipeline Scikit-learn. Le benchmark montre une accélération P50 de x80.3 pour une ligne.
+- **Trivy :** l'image naive présente 458 vulnérabilités HIGH et CRITICAL, contre 53 pour l'image optimisée et 213 pour BentoML. L'image optimisée ne présente aucune vulnérabilité CRITICAL dans ce scan.
+- **ModelScan :** le fichier ONNX est ignoré (« Model Scan did not scan file »). En revanche, ModelScan détecte dans `malicious.pkl` un opérateur dangereux `system` du module `nt`, avec une sévérité CRITICAL.
 
-Trivy trouve beaucoup moins de vulnérabilités dans l'image optimisée, mais il en reste 53 de niveau HIGH. ModelScan n'analyse pas le format ONNX : celui-ci est plus sûr car il décrit un graphe sans code Python. En revanche, ModelScan détecte l'appel system caché dans le pickle piégé.
+## 4. Choix recommandé
 
-## Choix recommandé
+L'image `scoring-api:optimized` est recommandée pour la production.
 
-Nous recommandons l'image optimisée avec FastAPI et ONNX Runtime : la plus petite, sans vulnérabilité CRITICAL détectée, avec un utilisateur non administrateur (UID 10001) et un contrôle de santé. BentoML simplifie le packaging mais produit ici une image plus lourde et utilise un modèle sérialisé en pickle.
+Elle présente le meilleur compromis entre taille, sécurité et performances. Elle est plus légère que les images naive et BentoML, contient moins de vulnérabilités détectées par Trivy et fonctionne avec un utilisateur non-root.
 
-## Pistes d'amélioration
+Le modèle ONNX permet également une inférence rapide, avec une accélération P50 mesurée de x80.3 par rapport au pipeline Scikit-learn.
 
-Mettre à jour régulièrement l'image de base et les dépendances, puis relancer Trivy. Évaluer une image distroless pour réduire la surface d'attaque. Effectuer un test de charge avec Locust. Étudier la quantification seulement si la latence devient un problème, en vérifiant que les décisions restent identiques.
+## 5. Pistes d'amélioration
+
+- Étudier la quantification INT8 du modèle ONNX.
+- Évaluer une image distroless pour réduire la surface d'attaque.
+- Automatiser les analyses de sécurité dans la CI/CD.
+- Ajouter un préchargement du modèle avec un Init Container si nécessaire dans Kubernetes.
+- Surveiller régulièrement les vulnérabilités des dépendances et reconstruire les images avec des versions corrigées.
