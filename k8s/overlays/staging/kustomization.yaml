@@ -8,8 +8,8 @@ resources:
   - ../../base
 images:
   - name: scoring-api
-    newName: ghcr.io/chaimabenbrahim/mlops-cours-2026/scoring-api
-    newTag: "0.0.0"
+    newName: localhost:5001/scoring-api
+    newTag: "2.1.35"
 patches:
   # Économie de RAM : zéro pod quand personne n'appelle (scale-to-zero), un seul au plus
   - target:
