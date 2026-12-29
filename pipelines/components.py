@@ -1,4 +1,3 @@
-
 """Composants KFP du pipeline de scoring (Lab 2).
 
 Chaque composant tourne dans l'image « projet » PIPELINE_IMAGE (pipelines/Dockerfile), qui
@@ -10,12 +9,10 @@ pipelines/stage.py.
 import os
 
 from kfp import dsl
-from kfp.dsl import Artifact, ClassificationMetrics, Dataset, HTML, Input, Metrics, Model, Output
+from kfp.dsl import HTML, Artifact, ClassificationMetrics, Dataset, Input, Metrics, Model, Output
 
 # Image construite et poussée à l'étape 2.4.
-PIPELINE_IMAGE = os.getenv(
-    "PIPELINE_IMAGE", "localhost:5001/scoring-pipeline:1.2.0"
-)
+PIPELINE_IMAGE = os.getenv("PIPELINE_IMAGE", "localhost:5001/scoring-pipeline:1.2.0")
 
 # Serveur MLflow du cours vu depuis un pod Kubernetes.
 MLFLOW_URI = "http://mlflow.mlflow:5000"
@@ -35,7 +32,6 @@ def ingest_data(raw_data: Output[Dataset]) -> None:
     raw_data.metadata["dataset"] = cfg.name
     raw_data.metadata["rows"] = len(pd.read_csv(raw_data.path))
     raw_data.metadata["md5"] = file_md5(raw_data.path)
-
 
 
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
@@ -125,13 +121,20 @@ def train_model(
     run_stage(
         "src.train",
         args=[
-            "--model", model_type,
-            "--C", C,
-            "--class_weight", class_weight,
-            "--n_estimators", n_estimators,
-            "--max_depth", max_depth,
-            "--learning_rate", learning_rate,
-            "--random_state", random_state,
+            "--model",
+            model_type,
+            "--C",
+            C,
+            "--class_weight",
+            class_weight,
+            "--n_estimators",
+            n_estimators,
+            "--max_depth",
+            max_depth,
+            "--learning_rate",
+            learning_rate,
+            "--random_state",
+            random_state,
         ],
         inputs={
             cfg.raw_path: raw_data.path,
@@ -148,9 +151,7 @@ def train_model(
 
     model.metadata["mlflow_run_id"] = run_id
     model.metadata["model_type"] = model_type
-    model.metadata["decision_threshold"] = round(
-        metadata["decision_threshold"], 4
-    )
+    model.metadata["decision_threshold"] = round(metadata["decision_threshold"], 4)
     return run_id
 
 
@@ -192,9 +193,7 @@ def evaluate_model(
             metrics.log_metric(name, value)
 
     positive = str(cfg.positive_class)
-    others = sorted(
-        set(pd.read_csv(test_data.path)[cfg.target].astype(str)) - {positive}
-    )
+    others = sorted(set(pd.read_csv(test_data.path)[cfg.target].astype(str)) - {positive})
     negative = others[0] if len(others) == 1 else f"non {positive}"
 
     c = results["confusion"]
@@ -267,7 +266,16 @@ def detect_drift(
     return bool(summary["drift_detected"])
 
 
-from kfp.dsl import HTML, Artifact, Dataset, Input, Markdown, Metrics, Model, Output  # noqa: E402, F811
+from kfp.dsl import (  # noqa: E402, F811
+    HTML,
+    Artifact,
+    Dataset,
+    Input,
+    Markdown,
+    Metrics,
+    Model,
+    Output,
+)
 
 
 # pipelines/components.py — à ajouter après evaluate_model

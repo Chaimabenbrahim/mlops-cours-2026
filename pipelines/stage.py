@@ -1,4 +1,3 @@
-
 """Exécute une étape du projet (python -m src.<étape>) pour un orchestrateur.
 
 Une étape = une stage de dvc.yaml : des entrées (deps), une commande, des sorties (outs).
@@ -44,16 +43,13 @@ def execute(module: str, args, workdir: Path, env: dict | None = None) -> None:
     """Lance python -m <module> <args> dans workdir."""
     shutil.copyfile(ROOT / "params.yaml", workdir / "params.yaml")
     run_env = {**os.environ, **(env or {})}
-    run_env["PYTHONPATH"] = os.pathsep.join(
-        filter(None, [str(ROOT), os.getenv("PYTHONPATH")])
-    )
-    config = Path(
-        os.getenv("DATASET_CONFIG", ROOT / "dataset.yaml")
-    ).resolve()
+    run_env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT), os.getenv("PYTHONPATH")]))
+    config = Path(os.getenv("DATASET_CONFIG", ROOT / "dataset.yaml")).resolve()
     run_env["DATASET_CONFIG"] = str(config)
     cmd = [sys.executable, "-m", module, *map(str, args)]
     print("+", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=workdir, env=run_env, check=True)
+
 
 def run_stage(module: str, args=(), inputs=None, outputs=None, env=None) -> None:
     """Copie les entrées, lance l'étape, copie les sorties (composants KFP).
@@ -77,7 +73,9 @@ def run_stage(module: str, args=(), inputs=None, outputs=None, env=None) -> None
         for rel, dst in (outputs or {}).items():
             copy(work / rel, dst)
 
+
 # --- Airflow : dossier de travail du run, sur S3 (ou en local pour tester) ---
+
 
 def _s3(workspace: str):
     """Client S3 (endpoint et identifiants lus dans l'environnement), bucket, préfixe."""
@@ -99,9 +97,7 @@ def pull(workspace: str, work: Path) -> None:
     if bucket not in [b["Name"] for b in s3.list_buckets()["Buckets"]]:
         s3.create_bucket(Bucket=bucket)
 
-    for page in s3.get_paginator("list_objects_v2").paginate(
-        Bucket=bucket, Prefix=f"{prefix}/"
-    ):
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=f"{prefix}/"):
         for obj in page.get("Contents", []):
             target = work / obj["Key"].removeprefix(f"{prefix}/")
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -111,28 +107,18 @@ def pull(workspace: str, work: Path) -> None:
 def snapshot(work: Path) -> dict[Path, int]:
     """Fichiers de sortie présents et leur date de modification."""
     return {
-        p: p.stat().st_mtime_ns
-        for d in OUTPUT_DIRS
-        for p in (work / d).rglob("*")
-        if p.is_file()
+        p: p.stat().st_mtime_ns for d in OUTPUT_DIRS for p in (work / d).rglob("*") if p.is_file()
     }
 
 
 def push(work: Path, workspace: str, before: dict[Path, int]) -> None:
     """Publie les fichiers créés ou modifiés par l'étape."""
-    changed = [
-        p for p, mtime in snapshot(work).items()
-        if before.get(p) != mtime
-    ]
+    changed = [p for p, mtime in snapshot(work).items() if before.get(p) != mtime]
 
     if workspace.startswith("s3://"):
         s3, bucket, prefix = _s3(workspace)
         for p in changed:
-            s3.upload_file(
-                str(p),
-                bucket,
-                f"{prefix}/{p.relative_to(work).as_posix()}"
-            )
+            s3.upload_file(str(p), bucket, f"{prefix}/{p.relative_to(work).as_posix()}")
     else:
         for p in changed:
             copy(p, Path(workspace) / p.relative_to(work))
@@ -150,34 +136,21 @@ def xcom_summary(work: Path) -> dict:
     summary = {}
 
     if (work / MODEL_DIR / "MLmodel").exists():
-        summary["mlflow_run_id"] = Model.load(
-            work / MODEL_DIR
-        ).metadata["mlflow_run_id"]
+        summary["mlflow_run_id"] = Model.load(work / MODEL_DIR).metadata["mlflow_run_id"]
 
     if (work / METRICS_JSON).exists():
-        summary["metrics"] = json.loads(
-            (work / METRICS_JSON).read_text()
-        )
+        summary["metrics"] = json.loads((work / METRICS_JSON).read_text())
 
     return summary
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Exécute une étape du projet (task Airflow)",
-        allow_abbrev=False
+        description="Exécute une étape du projet (task Airflow)", allow_abbrev=False
     )
     parser.add_argument("module", help="étape à lancer, ex. src.prepare")
-    parser.add_argument(
-        "--workspace",
-        required=True,
-        help="s3://bucket/préfixe ou dossier"
-    )
-    parser.add_argument(
-        "--xcom",
-        action="store_true",
-        help=f"résumé écrit dans {XCOM_FILE}"
-    )
+    parser.add_argument("--workspace", required=True, help="s3://bucket/préfixe ou dossier")
+    parser.add_argument("--xcom", action="store_true", help=f"résumé écrit dans {XCOM_FILE}")
 
     opts, args = parser.parse_known_args()
     args = [a for a in args if a != "--"]
@@ -192,9 +165,7 @@ def main() -> None:
         if opts.xcom:
             summary = xcom_summary(work)
             XCOM_FILE.parent.mkdir(parents=True, exist_ok=True)
-            XCOM_FILE.write_text(
-                json.dumps(summary), encoding="utf-8"
-            )
+            XCOM_FILE.write_text(json.dumps(summary), encoding="utf-8")
             print("XCom :", summary, flush=True)
 
 

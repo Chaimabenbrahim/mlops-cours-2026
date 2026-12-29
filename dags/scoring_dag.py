@@ -1,4 +1,3 @@
-
 """DAG Airflow scoring_dag : variante Airflow du pipeline KFP."""
 
 from datetime import UTC, datetime, timedelta
@@ -19,33 +18,22 @@ ENV = {
     "AWS_DEFAULT_REGION": "us-east-1",
 }
 
-S3_CREDENTIALS = k8s.V1EnvFromSource(
-    secret_ref=k8s.V1SecretEnvSource(name="s3-credentials")
-)
+S3_CREDENTIALS = k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name="s3-credentials"))
 
 
-def stage(task_id: str, module: str, *args: str,
-          xcom=False, memory="1Gi", retries=0):
+def stage(task_id: str, module: str, *args: str, xcom=False, memory="1Gi", retries=0):
 
     return KubernetesPodOperator(
         task_id=task_id,
         name=f"scoring-{task_id}",
         namespace="airflow",
         image=IMAGE,
-        cmds=[
-            "python", "-m", "pipelines.stage",
-            module, "--workspace", WORKSPACE
-        ],
-        arguments=[
-            *(["--xcom"] if xcom else []),
-            "--",
-            *args
-        ],
+        cmds=["python", "-m", "pipelines.stage", module, "--workspace", WORKSPACE],
+        arguments=[*(["--xcom"] if xcom else []), "--", *args],
         env_vars=ENV,
         env_from=[S3_CREDENTIALS],
         container_resources=k8s.V1ResourceRequirements(
-            requests={"cpu": "250m", "memory": "512Mi"},
-            limits={"memory": memory}
+            requests={"cpu": "250m", "memory": "512Mi"}, limits={"memory": memory}
         ),
         do_xcom_push=xcom,
         retries=retries,
@@ -60,28 +48,18 @@ with DAG(
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=UTC),
     catchup=False,
-    default_args={
-        "owner": "mlops-student",
-        "retry_delay": timedelta(seconds=30)
-    },
+    default_args={"owner": "mlops-student", "retry_delay": timedelta(seconds=30)},
     tags=["mlops", "lab2"],
 ) as dag:
-
     ingest = stage("ingest", "src.download", retries=3)
 
-    validate = stage(
-        "validate", "src.validate_data", memory="512Mi"
-    )
+    validate = stage("validate", "src.validate_data", memory="512Mi")
 
     prepare = stage("prepare", "src.prepare")
 
-    train = stage(
-        "train", "src.train", xcom=True, memory="2Gi"
-    )
+    train = stage("train", "src.train", xcom=True, memory="2Gi")
 
-    evaluate = stage(
-        "evaluate", "src.evaluate", xcom=True
-    )
+    evaluate = stage("evaluate", "src.evaluate", xcom=True)
 
     register = stage(
         "register",
