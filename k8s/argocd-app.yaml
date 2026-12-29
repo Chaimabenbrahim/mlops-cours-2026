@@ -1,4 +1,4 @@
-﻿# Deux Applications Argo CD : chacune synchronise un overlay Kustomize de votre fork
+# Deux Applications Argo CD : chacune synchronise un overlay Kustomize de votre fork
 # vers un namespace. Remplacez Chaimabenbrahim (2 occurrences), puis :
 #   kubectl apply -f k8s/argocd-app.yaml
 apiVersion: argoproj.io/v1alpha1
@@ -9,7 +9,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/Chaimabenbrahim/mlops-cours-2026.git
+    repoURL: git://git-server.gitops-e2e.svc.cluster.local/mlops-cours-2026.git
     targetRevision: main
     path: k8s/overlays/staging
   destination:
@@ -30,7 +30,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/Chaimabenbrahim/mlops-cours-2026.git
+    repoURL: git://git-server.gitops-e2e.svc.cluster.local/mlops-cours-2026.git
     targetRevision: main
     path: k8s/overlays/prod
   destination:
