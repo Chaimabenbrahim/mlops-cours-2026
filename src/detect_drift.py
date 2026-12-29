@@ -21,9 +21,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-from scipy.stats import chi2_contingency, ks_2samp, wasserstein_distance
 from evidently import Report
 from evidently.presets import DataDriftPreset
+from scipy.stats import chi2_contingency, ks_2samp, wasserstein_distance
 
 from src.dataset_config import load_config
 
