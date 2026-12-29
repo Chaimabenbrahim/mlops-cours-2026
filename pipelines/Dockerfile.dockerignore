@@ -1,4 +1,5 @@
 
+# Liste blanche des fichiers nécessaires à l'image Docker
 *
 !dataset.yaml
 !params.yaml

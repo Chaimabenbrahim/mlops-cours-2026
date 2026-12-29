@@ -1,4 +1,8 @@
-"""Pipeline de test du gate (Lab 3) : sur des données corrompues, il doit ÉCHOUER."""
+"""Pipeline de test du gate (Lab 3) : sur des données corrompues, il doit ÉCHOUER.
+
+ingest -> corrupt_data -> validate_data (échec attendu) -> prepare_features (jamais lancé)
+Compilation : python -m pipelines.test_bad_data (écrit test_bad_data.yaml)
+"""
 
 from kfp import compiler, dsl
 from kfp.dsl import Dataset, Input, Output
@@ -13,7 +17,7 @@ from pipelines.components import (
 
 @dsl.component(base_image=PIPELINE_IMAGE, install_kfp_package=False)
 def corrupt_data(raw_data: Input[Dataset], corrupted: Output[Dataset]) -> None:
-    """Injecte trois bugs silencieux."""
+    """Injecte trois bugs « silencieux » (python -m src.simulate corrupt)."""
     from pipelines.stage import run_stage
 
     clean, bad = "data/raw/clean.csv", "data/raw/corrupted.csv"
@@ -34,7 +38,7 @@ def bad_data_pipeline():
     corrupt_task = corrupt_data(raw_data=ingest_task.outputs["raw_data"])
     validate_task = validate_data(raw_data=corrupt_task.outputs["corrupted"])
     prep_task = prepare_features(raw_data=corrupt_task.outputs["corrupted"])
-    prep_task.after(validate_task)
+    prep_task.after(validate_task)  # ne doit jamais s'exécuter
 
 
 if __name__ == "__main__":

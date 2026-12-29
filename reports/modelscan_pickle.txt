@@ -1,7 +1,7 @@
-No settings file detected at C:\Users\Allcom trading\Desktop\mlops-cours-2026\modelscan-settings.toml. Using defaults. 
+No settings file detected at C:\Users\INFOTEC\Desktop\mlops-cours-2026\modelscan-settings.toml. Using defaults. 
 
-Scanning C:\Users\Allcom trading\Desktop\mlops-cours-2026\packaging\scan-demo\malicious.pkl using modelscan.scanners.PickleUnsafeOpScan model scan
-Scanning C:\Users\Allcom trading\Desktop\mlops-cours-2026\packaging\scan-demo\model.pkl using modelscan.scanners.PickleUnsafeOpScan model scan
+Scanning C:\Users\INFOTEC\Desktop\mlops-cours-2026\packaging\scan-demo\malicious.pkl using modelscan.scanners.PickleUnsafeOpScan model scan
+Scanning C:\Users\INFOTEC\Desktop\mlops-cours-2026\packaging\scan-demo\model.pkl using modelscan.scanners.PickleUnsafeOpScan model scan
 
 --- Summary ---
 
@@ -21,7 +21,7 @@ Total Issues By Severity:
 Unsafe operator found:
   - Severity: CRITICAL
   - Description: Use of unsafe operator 'system' from module 'nt'
-  - Source: C:\Users\Allcom trading\Desktop\mlops-cours-2026\packaging\scan-demo\malicious.pkl
+  - Source: C:\Users\INFOTEC\Desktop\mlops-cours-2026\packaging\scan-demo\malicious.pkl
 
 --- Skipped --- 
 
