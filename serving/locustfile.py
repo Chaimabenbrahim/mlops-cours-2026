@@ -26,9 +26,7 @@ class PredictUser(HttpUser):
         rows = random.choices(ROWS, k=BATCH_SIZE)
         if API_FORMAT == "v2":
             self.client.post(
-                f"/v2/models/{V2_MODEL}/infer",
-                json=v2_body(rows),
-                name="/v2/models/[model]/infer"
+                f"/v2/models/{V2_MODEL}/infer", json=v2_body(rows), name="/v2/models/[model]/infer"
             )
         else:
             self.client.post("/predict", json=v1_body(rows))
