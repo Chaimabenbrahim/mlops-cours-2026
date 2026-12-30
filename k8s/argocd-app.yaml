@@ -10,7 +10,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/Chaimabenbrahim/mlops-cours-2026.git
-    targetRevision: lab/m6-cicd
+    targetRevision: main
     path: k8s/overlays/staging
   destination:
     server: https://kubernetes.default.svc
@@ -31,7 +31,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/Chaimabenbrahim/mlops-cours-2026.git
-    targetRevision: lab/m6-cicd
+    targetRevision: main
     path: k8s/overlays/prod
   destination:
     server: https://kubernetes.default.svc
