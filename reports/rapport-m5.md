@@ -1,29 +1,58 @@
-﻿# Rapport Lab 5 : serving du modèle de fraude avec KServe
+# Rapport — Lab 5 : serving avec KServe
 
-## Architecture
+Binôme : Non renseigné · Dataset : fraud-detection-20k · Modèle : `scoring-model` v8 ·
+Seuil de décision servi : 0.1667
 
-Image FastAPI + ONNX Runtime du Lab 4 (modèle version 8), servie par KServe 0.21 en mode Knative, avec la passerelle Kourier sur le port 30080. Ressources par pod : 200m CPU et 256 Mo réservés, 1 CPU et 512 Mo au maximum. Autoscaling KPA sur les requêtes par seconde : cible 10, de 0 à 5 pods.
+## 1. Résumé
 
-## Tests de charge
+Le modèle de détection de fraude est déployé avec KServe dans un InferenceService nommé `scoring-model`, en mode Knative, avec FastAPI et ONNX Runtime. La passerelle utilisée est Kourier. L'autoscaling Knative est configuré avec une métrique RPS, un maximum de 5 réplicas et le scale-to-zero. À la fin du Lab, la version API 2.0.0 est promue à 100 % du trafic.
+
+## 2. Benchmark de latence
+
+Les tests Locust ont été réalisés sur le endpoint `/predict` avec 100, 500 et 1000 utilisateurs. Les résultats ci-dessous proviennent des exécutions réussies avec port-forward.
 
 | Run | Requêtes | RPS | P50 (ms) | P95 (ms) | P99 (ms) | Erreurs (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| run_100 | 7499 | 64.74 | 1200 | 1900 | 6900 | 0.0133 |
+| run_500 | 11486 | 64.60 | 7100 | 14000 | 29000 | 0.1828 |
+| run_1000 | 9026 | 52.55 | 11000 | 57000 | 97000 | 0.1219 |
+
+Point de saturation : la dégradation de latence est visible dès 500 utilisateurs. Le débit reste proche de 64.7 RPS entre 100 et 500 utilisateurs, puis diminue à 52.55 RPS à 1000 utilisateurs. Le P99 atteint 97 000 ms à cette dernière charge.
+
+## 3. Scale-up observé
+
+| Run | Pods (max observé) | CPU moyen par pod | Temps pour atteindre ce nombre de pods |
+|---|---|---|---|
+| run_100 | Non mesuré | Non mesuré | Non mesuré |
+| run_500 | Non mesuré | Non mesuré | Non mesuré |
+| run_1000 | Non mesuré | Non mesuré | Non mesuré |
+
+Scale-to-zero : le scale-to-zero a été vérifié, mais le délai exact n'a pas été mesuré. Démarrage à froid (`curl -w`) : non mesuré. La commande `kubectl top pods` n'a pas fourni de métriques CPU, car l'API Metrics n'était pas disponible.
+
+## 4. Analyse canary
+
+- Répartition configurée pendant le test Canary : 90 % pour la version 1.0.0 et 10 % pour la version 2.0.0.
+- Répartition observée sur 200 requêtes : non mesurée avec un comptage `/metadata` exploitable.
+- Le split configuré est cohérent avec la cible 90/10, mais la répartition réelle sur 200 requêtes n'a pas été confirmée statistiquement.
+- Décision : promotion de la version 2.0.0 à 100 % du trafic. Après promotion, 20 requêtes sur 20 vers `/version` ont retourné la version API 2.0.0.
+
+## 5. Points d'amélioration
+
+- Rendre Metrics Server opérationnel pour mesurer la consommation CPU et mémoire des pods.
+- Collecter les métriques de scale-up pendant les tests Locust afin de mesurer le nombre maximal de pods et le temps de réaction.
+- Mesurer précisément le délai de scale-to-zero et le démarrage à froid.
+- Réaliser un comptage de 200 requêtes sur `/metadata` pendant le Canary pour mesurer la répartition réelle entre les deux versions.
+- Étudier l'augmentation des ressources CPU et mémoire, ainsi que l'ajustement de la cible RPS, afin de réduire la latence sous forte charge.
+- Étudier le batching pour améliorer le débit de prédictions.
+
+## 6. (Optionnel) Comparatif des serveurs et bonus batch
+
+Les comparaisons BentoML et Triton n'ont pas été réalisées dans ce Lab.
+
+| Serveur | Protocole | P50 (ms) | P95 (ms) | P99 (ms) | Image | Mémoire du pod |
 |---|---|---|---|---|---|---|
-| run_100 | 19737 | 168.8 | 290 | 970 | 2100 | 0.03 |
-| run_500 | 13337 | 74.8 | 2800 | 27000 | 41000 | 31.21 |
-| run_1000 | 8819 | 49.7 | 8300 | 61000 | 90000 | 58.79 |
+| FastAPI + ONNX Runtime (`scoring-model`) | V1 `/predict` | 1200 | 1900 | 6900 | `scoring-api:1.0.0` | Non mesurée |
+| BentoML + scikit-learn (`scoring-bento`) | V1 `/predict` | Non mesuré | Non mesuré | Non mesuré | Non déployée | Non mesurée |
+| Triton + ONNX Runtime (`scoring-triton`) | V2 | Non mesuré | Non mesuré | Non mesuré | Non déployée | Non mesurée |
 
-Ces trois tests ont été faits avec 5 pods préchauffés (minReplicas 5), Locust tournant sur la même machine que le cluster.
-
-À froid, le test à 100 utilisateurs donnait 5139 requêtes, 44,2 requêtes/s, un P99 de 13 s et 16,85 % d'erreurs.
-
-## Autoscaling
-
-Le service revient à zéro pod environ 76 secondes après la dernière requête. Le réveil mesuré avec une requête a pris 11,8 secondes. Sous charge, il est monté jusqu'à 5 pods. Avec les ressources par défaut de KServe (1 CPU et 2 Go par pod), seuls 3 pods pouvaient être placés et 2 restaient Pending faute de CPU.
-
-## Canary
-
-La version 2.0.0 ajoute la route /version et sert le même modèle. Sur 200 requêtes, 177 ont été servies par la 1.0.0 et 23 par la 2.0.0 (11,5 % pour une cible de 10 %). La 2.0.0 a ensuite été promue à 100 %.
-
-## Analyse et pistes d'amélioration
-
-La saturation se situe entre 100 et 500 utilisateurs sur cette machine. Sous forte charge, /health répondait trop lentement : la sonde de vivacité a redémarré les pods, ce qui a aggravé les erreurs 502. Pistes : augmenter le délai et le seuil de la sonde de vivacité, garder au moins un pod chaud, ajuster la cible d'autoscaling (10 est très bas, l'énoncé propose 200) et lancer Locust depuis une autre machine. La comparaison avec Triton et BentoML, optionnelle, n'a pas été faite.
+Bonus batch (`BATCH_SIZE=50`) : non réalisé. Le débit en batch n'a donc pas été mesuré.

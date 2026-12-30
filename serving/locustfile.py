@@ -1,18 +1,4 @@
-# Fichier : serving/locustfile.py
-"""Test de charge de l'InferenceService (Lab 5) — rejoue de vraies lignes de test.csv.
-
-Variables d'environnement (toutes optionnelles) :
-  ISVC_HOST   en-tête Host, indispensable derrière Kourier (port 30080) : c'est lui qui
-              désigne le service, ex. scoring-model-predictor.scoring.example.com
-  API_FORMAT  v1 (défaut) : POST /predict, corps {"instances": [...]} (Lab 4, BentoML)
-              v2          : POST /v2/models/<V2_MODEL>/infer, protocole V2 (Triton)
-  V2_MODEL    nom du modèle côté Triton (défaut : scoring-model)
-  BATCH_SIZE  demandes par requête (défaut : 1 ; voir le bonus « batch » de l'étape 6)
-
-Usage (racine du repo) :
-    ISVC_HOST=... uv run locust -f serving/locustfile.py --host http://localhost:30080 \
-        --users 100 --spawn-rate 20 --run-time 2m --headless
-"""
+"""Test de charge de l'InferenceService (Lab 5) — rejoue de vraies lignes de test.csv."""
 
 import os
 import random
@@ -33,14 +19,16 @@ class PredictUser(HttpUser):
 
     def on_start(self):
         if ISVC_HOST:
-            self.client.headers["Host"] = ISVC_HOST  # routage Kourier/Knative par nom d'hôte
+            self.client.headers["Host"] = ISVC_HOST
 
     @task
     def predict(self):
         rows = random.choices(ROWS, k=BATCH_SIZE)
         if API_FORMAT == "v2":
             self.client.post(
-                f"/v2/models/{V2_MODEL}/infer", json=v2_body(rows), name="/v2/models/[model]/infer"
+                f"/v2/models/{V2_MODEL}/infer",
+                json=v2_body(rows),
+                name="/v2/models/[model]/infer"
             )
         else:
             self.client.post("/predict", json=v1_body(rows))

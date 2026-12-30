@@ -4,32 +4,26 @@ metadata:
   name: scoring-model
   namespace: scoring
   annotations:
-    serving.kserve.io/deploymentMode: "Knative"
+    serving.kserve.io/deploymentMode: Knative
 spec:
   predictor:
-    minReplicas: 1
-    maxReplicas: 3
+    minReplicas: 0
+    maxReplicas: 5
     containers:
       - name: kserve-container
         image: localhost:5001/scoring-api:1.0.0
+        imagePullPolicy: IfNotPresent
         ports:
           - containerPort: 8000
             protocol: TCP
         resources:
-          requests: {cpu: "200m", memory: "256Mi"}
-          limits: {cpu: "1", memory: "512Mi"}
-        startupProbe:
-          httpGet:
-            path: /health
-            port: 8000
-          periodSeconds: 5
-          timeoutSeconds: 3
-          failureThreshold: 30
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "1"
+            memory: "512Mi"
         readinessProbe:
-          httpGet:
-            path: /health
-            port: 8000
-        livenessProbe:
           httpGet:
             path: /health
             port: 8000

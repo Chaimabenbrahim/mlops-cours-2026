@@ -1,55 +1,76 @@
-# Fichier : serving/locust_report.py
-"""Résume les CSV de Locust en un tableau Markdown, à coller dans le rapport (étape 9).
-
-Usage (racine du repo) :
-    uv run python serving/locust_report.py                          # reports/m5/run_*
-    uv run python serving/locust_report.py "reports/m5/compare_*"   # comparatif (étape 8)
-Une ligne par fichier <préfixe>_stats.csv : requêtes de scoring (POST) seulement.
-"""
-
-import re
-import sys
+import csv
 from pathlib import Path
 
-import pandas as pd
-
-ROOT = Path(__file__).resolve().parents[1]
-PATTERN = sys.argv[1] if len(sys.argv) > 1 else "reports/m5/run_*"
+RUNS = ["100", "500", "1000"]
+REPORT_DIR = Path("reports/m5")
 
 
-def run_name(csv: Path) -> str:
-    return csv.name.removesuffix("_stats.csv")
+def read_stats(run):
+    file_path = REPORT_DIR / f"run_{run}_pf_stats.csv"
+
+    with open(file_path, newline="", encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+
+    for row in rows:
+        if row.get("Name") == "Aggregated":
+            return row
+
+    raise ValueError(f"Ligne Aggregated introuvable dans {file_path}")
 
 
-def natural_key(csv: Path):
-    """run_100 < run_500 < run_1000 : tri numérique quand le nom contient un nombre."""
-    numbers = re.findall(r"\d+", run_name(csv))
-    return (int(numbers[-1]) if numbers else 0, run_name(csv))
+def main():
+    results = []
+
+    for run in RUNS:
+        stats = read_stats(run)
+
+        requests = int(stats["Request Count"])
+        failures = int(stats["Failure Count"])
+        errors = failures / requests * 100 if requests else 0
+
+        results.append({
+            "run": f"run_{run}",
+            "requests": requests,
+            "rps": float(stats["Requests/s"]),
+            "p50": float(stats["50%"]),
+            "p95": float(stats["95%"]),
+            "p99": float(stats["99%"]),
+            "errors": errors,
+        })
+
+    print("\n## Benchmark de latence\n")
+    print("| Run | Requêtes | RPS | P50 (ms) | P95 (ms) | P99 (ms) | Erreurs (%) |")
+    print("|---|---:|---:|---:|---:|---:|---:|")
+
+    for r in results:
+        print(
+            f"| {r['run']} | {r['requests']} | {r['rps']:.2f} | "
+            f"{r['p50']:.0f} | {r['p95']:.0f} | {r['p99']:.0f} | "
+            f"{r['errors']:.4f} |"
+        )
+
+    output = REPORT_DIR / "rapport_charge.csv"
+    with open(output, "w", newline="", encoding="utf-8") as file:
+        fields = [
+            "Run", "Requetes", "RPS", "P50_ms",
+            "P95_ms", "P99_ms", "Erreurs_pct"
+        ]
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+
+        for r in results:
+            writer.writerow({
+                "Run": r["run"],
+                "Requetes": r["requests"],
+                "RPS": round(r["rps"], 2),
+                "P50_ms": r["p50"],
+                "P95_ms": r["p95"],
+                "P99_ms": r["p99"],
+                "Erreurs_pct": round(r["errors"], 4),
+            })
+
+    print(f"\nRapport CSV généré : {output}")
 
 
-def summarize(csv: Path) -> dict:
-    stats = pd.read_csv(csv)
-    post = stats[stats["Type"] == "POST"]
-    if post.empty:
-        raise SystemExit(f"{csv} : aucune requête POST (le test a-t-il tourné ?)")
-    row = post.iloc[0]
-    total, failures = int(row["Request Count"]), int(row["Failure Count"])
-    return {
-        "Run": run_name(csv),
-        "Requêtes": total,
-        "RPS": f"{row['Requests/s']:.1f}",
-        "P50 (ms)": f"{row['50%']:.0f}",
-        "P95 (ms)": f"{row['95%']:.0f}",
-        "P99 (ms)": f"{row['99%']:.0f}",
-        "Erreurs (%)": f"{100 * failures / total:.2f}" if total else "n/a",
-    }
-
-
-files = sorted(ROOT.glob(f"{PATTERN}_stats.csv"), key=natural_key)
-if not files:
-    raise SystemExit(f"Aucun fichier {PATTERN}_stats.csv : lancez d'abord Locust avec --csv")
-rows = [summarize(f) for f in files]
-print("| " + " | ".join(rows[0]) + " |")
-print("|" + "---|" * len(rows[0]))
-for r in rows:
-    print("| " + " | ".join(str(v) for v in r.values()) + " |")
+if __name__ == "__main__":
+    main()
