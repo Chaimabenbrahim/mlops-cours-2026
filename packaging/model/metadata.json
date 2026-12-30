@@ -3,10 +3,10 @@
   "model_name": "scoring-model",
   "model_alias": "champion",
   "model_version": "8",
-  "run_id": "82920642c7fb456a98d7997ce7d37eeb",
+  "run_id": "0dac36bfdaee4176a836569ca2d74105",
   "target": "is_fraud",
   "positive_class": "1",
-  "threshold": 0.1667,
+  "threshold": 0.5,
   "threshold_source": "param decision_threshold du run",
   "features": {
     "numeric": [
@@ -25,6 +25,6 @@
     ]
   },
   "onnx_opset": 17,
-  "onnx_sha256": "cd0319677e071cb41b4336e93b24c2ed355702f79af62ae1f3001842240d2474",
-  "exported_at": "2026-12-27T23:32:42+00:00"
+  "onnx_sha256": "7eb453b52d4e700b5607e5b127cd369a8116c0b9fbb1bad6c8cacc091894719a",
+  "exported_at": "2026-12-29T22:32:42+00:00"
 }
