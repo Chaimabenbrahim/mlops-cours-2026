@@ -2,8 +2,8 @@
   "dataset": "fraud-detection-20k",
   "model_name": "scoring-model",
   "model_alias": "champion",
-  "model_version": "8",
-  "run_id": "0dac36bfdaee4176a836569ca2d74105",
+  "model_version": "9",
+  "run_id": "b20581617505451ba3c4a93cd61434a2",
   "target": "is_fraud",
   "positive_class": "1",
   "threshold": 0.5,
@@ -25,6 +25,6 @@
     ]
   },
   "onnx_opset": 17,
-  "onnx_sha256": "7eb453b52d4e700b5607e5b127cd369a8116c0b9fbb1bad6c8cacc091894719a",
-  "exported_at": "2026-12-29T22:32:42+00:00"
+  "onnx_sha256": "a1a13ade1beeab576fae99dbd4be369af58952aa57800d5d689c2726807ce9f2",
+  "exported_at": "2026-12-31T22:27:56+00:00"
 }
