@@ -1,4 +1,3 @@
-
 """Ré-entraînement continu (Lab 6) : dérive Evidently -> webhook -> pipeline KFP -> GitOps.
 
 Depuis la racine du repo, .env chargé, `make pf` et port-forward de KFP (8080) actifs :
