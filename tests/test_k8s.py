@@ -118,7 +118,7 @@ def test_applications_argocd():
         assert app["apiVersion"] == "argoproj.io/v1alpha1" and app["kind"] == "Application"
         env = app["metadata"]["name"].removeprefix("scoring-")
         assert app["spec"]["source"]["path"] == f"k8s/overlays/{env}"
-        assert app["spec"]["source"]["targetRevision"] == "lab/m6-cicd"
+        assert app["spec"]["source"]["targetRevision"] == "main"
         assert app["spec"]["destination"]["namespace"] == gitops.NAMESPACES[env]
         assert app["spec"]["syncPolicy"]["automated"] == {"prune": True, "selfHeal": True}
 
