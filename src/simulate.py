@@ -1,7 +1,7 @@
 """Fabrique des données de test à partir de vraies données (Lab 3).
 
-    python -m src.simulate corrupt entree.csv sortie.csv
-    python -m src.simulate drift entree.csv sortie.csv
+python -m src.simulate corrupt entree.csv sortie.csv
+python -m src.simulate drift entree.csv sortie.csv
 """
 
 import argparse
@@ -22,16 +22,10 @@ def corrupt(cfg: DatasetConfig, df: pd.DataFrame) -> pd.DataFrame:
     df[cfg.numeric[0]] = df[cfg.numeric[0]] * 100
 
     # Code catégoriel inconnu sur 10 % des lignes
-    df.loc[
-        df.sample(frac=0.10, random_state=seed).index,
-        cfg.categorical[0]
-    ] = "INCONNU"
+    df.loc[df.sample(frac=0.10, random_state=seed).index, cfg.categorical[0]] = "INCONNU"
 
     # Valeurs manquantes dans la cible sur 5 % des lignes
-    df.loc[
-        df.sample(frac=0.05, random_state=seed + 1).index,
-        cfg.target
-    ] = None
+    df.loc[df.sample(frac=0.05, random_state=seed + 1).index, cfg.target] = None
 
     return df
 
@@ -44,15 +38,10 @@ def drift(df: pd.DataFrame, scenario: dict) -> pd.DataFrame:
         out[col] = df[col] * factor
 
     for col, delta in (scenario.get("shift") or {}).items():
-        out[col] = (out[col] + delta).clip(
-            df[col].min(), df[col].max()
-        )
+        out[col] = (out[col] + delta).clip(df[col].min(), df[col].max())
 
     for col in out.columns:
-        if (
-            pd.api.types.is_integer_dtype(df[col])
-            and not pd.api.types.is_integer_dtype(out[col])
-        ):
+        if pd.api.types.is_integer_dtype(df[col]) and not pd.api.types.is_integer_dtype(out[col]):
             out[col] = out[col].round().astype(df[col].dtype)
 
     return out
@@ -71,9 +60,7 @@ def main() -> None:
     if args.kind == "corrupt":
         out = corrupt(cfg, df)
     else:
-        params = yaml.safe_load(
-            Path("params.yaml").read_text(encoding="utf-8")
-        )
+        params = yaml.safe_load(Path("params.yaml").read_text(encoding="utf-8"))
         out = drift(df, params["drift"]["simulation"])
 
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)

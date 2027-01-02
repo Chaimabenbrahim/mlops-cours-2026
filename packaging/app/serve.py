@@ -1,4 +1,3 @@
-
 """API de scoring : sert le modèle ONNX exporté à l'étape 1.
 
 Le schéma d'entrée est construit à partir de dataset.yaml : aucune colonne n'est écrite
@@ -28,9 +27,7 @@ from src.dataset_config import load_config  # noqa: E402
 API_VERSION = os.getenv("APP_VERSION", "1.0.0")
 
 MAX_BATCH = int(os.getenv("MAX_BATCH", "1000"))
-MODEL_PATH = Path(
-    os.getenv("MODEL_PATH", ROOT / "packaging" / "model" / "model.onnx")
-)
+MODEL_PATH = Path(os.getenv("MODEL_PATH", ROOT / "packaging" / "model" / "model.onnx"))
 
 cfg = load_config(os.getenv("DATASET_CONFIG", ROOT / "dataset.yaml"))
 
@@ -40,9 +37,7 @@ session = ort.InferenceSession(
 )
 
 meta_path = MODEL_PATH.with_name("metadata.json")
-metadata: dict[str, Any] = (
-    json.loads(meta_path.read_text()) if meta_path.exists() else {}
-)
+metadata: dict[str, Any] = json.loads(meta_path.read_text()) if meta_path.exists() else {}
 
 # Seuil : variable d'environnement > metadata.json > coût métier
 THRESHOLD = float(
@@ -105,15 +100,9 @@ app = FastAPI(
 def score(rows: list[dict[str, Any]]) -> np.ndarray:
     """Calcule la probabilité de la classe positive pour chaque demande."""
 
-    feed = {
-        c: np.array([[r[c]] for r in rows], dtype=np.float64)
-        for c in cfg.numeric
-    }
+    feed = {c: np.array([[r[c]] for r in rows], dtype=np.float64) for c in cfg.numeric}
 
-    feed |= {
-        c: np.array([[r[c] or ""] for r in rows], dtype=object)
-        for c in cfg.categorical
-    }
+    feed |= {c: np.array([[r[c] or ""] for r in rows], dtype=object) for c in cfg.categorical}
 
     (proba,) = session.run(["probabilities"], feed)
 
@@ -129,6 +118,7 @@ def health():
 
 
 # --- Version API (Lab 5 : Canary et vérification de version) ----------------
+
 
 @app.get("/version")
 def get_version():
@@ -152,9 +142,7 @@ def get_metadata():
             "numeric": cfg.numeric,
             "categorical": cfg.categorical,
         },
-        "model": {
-            k: metadata.get(k) for k in MODEL_KEYS
-        },
+        "model": {k: metadata.get(k) for k in MODEL_KEYS},
     }
 
 

@@ -1,7 +1,7 @@
 from datetime import timedelta
 
-from feast import Entity, FeatureView, Field, FileSource, FeatureService
-from feast.types import Float64, Int64, String
+from feast import Entity, FeatureService, FeatureView, Field, FileSource
+from feast.types import Float64, String
 from feast.value_type import ValueType
 
 request = Entity(

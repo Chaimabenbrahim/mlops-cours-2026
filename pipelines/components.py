@@ -1,4 +1,3 @@
-
 """Composants KFP du pipeline de scoring (Lab 2 et Lab 3).
 
 Chaque composant tourne dans l'image PIPELINE_IMAGE et relie ses artefacts
@@ -117,9 +116,12 @@ def detect_drift(
         args=[
             reference,
             current,
-            "--ks-alpha", ks_alpha,
-            "--psi-threshold", psi_threshold,
-            "--drift-share", drift_share,
+            "--ks-alpha",
+            ks_alpha,
+            "--psi-threshold",
+            psi_threshold,
+            "--drift-share",
+            drift_share,
             *([] if fail_on_drift else ["--no-fail"]),
         ],
         inputs={
@@ -173,9 +175,20 @@ def train_model(
     run_stage(
         "src.train",
         args=[
-            "--model", model_type, "--C", C, "--class_weight", class_weight,
-            "--n_estimators", n_estimators, "--max_depth", max_depth,
-            "--learning_rate", learning_rate, "--random_state", random_state,
+            "--model",
+            model_type,
+            "--C",
+            C,
+            "--class_weight",
+            class_weight,
+            "--n_estimators",
+            n_estimators,
+            "--max_depth",
+            max_depth,
+            "--learning_rate",
+            learning_rate,
+            "--random_state",
+            random_state,
         ],
         inputs={
             cfg.raw_path: raw_data.path,
