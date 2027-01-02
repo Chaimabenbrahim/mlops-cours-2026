@@ -28,15 +28,17 @@ def main():
         failures = int(stats["Failure Count"])
         errors = failures / requests * 100 if requests else 0
 
-        results.append({
-            "run": f"run_{run}",
-            "requests": requests,
-            "rps": float(stats["Requests/s"]),
-            "p50": float(stats["50%"]),
-            "p95": float(stats["95%"]),
-            "p99": float(stats["99%"]),
-            "errors": errors,
-        })
+        results.append(
+            {
+                "run": f"run_{run}",
+                "requests": requests,
+                "rps": float(stats["Requests/s"]),
+                "p50": float(stats["50%"]),
+                "p95": float(stats["95%"]),
+                "p99": float(stats["99%"]),
+                "errors": errors,
+            }
+        )
 
     print("\n## Benchmark de latence\n")
     print("| Run | Requêtes | RPS | P50 (ms) | P95 (ms) | P99 (ms) | Erreurs (%) |")
@@ -51,23 +53,22 @@ def main():
 
     output = REPORT_DIR / "rapport_charge.csv"
     with open(output, "w", newline="", encoding="utf-8") as file:
-        fields = [
-            "Run", "Requetes", "RPS", "P50_ms",
-            "P95_ms", "P99_ms", "Erreurs_pct"
-        ]
+        fields = ["Run", "Requetes", "RPS", "P50_ms", "P95_ms", "P99_ms", "Erreurs_pct"]
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
 
         for r in results:
-            writer.writerow({
-                "Run": r["run"],
-                "Requetes": r["requests"],
-                "RPS": round(r["rps"], 2),
-                "P50_ms": r["p50"],
-                "P95_ms": r["p95"],
-                "P99_ms": r["p99"],
-                "Erreurs_pct": round(r["errors"], 4),
-            })
+            writer.writerow(
+                {
+                    "Run": r["run"],
+                    "Requetes": r["requests"],
+                    "RPS": round(r["rps"], 2),
+                    "P50_ms": r["p50"],
+                    "P95_ms": r["p95"],
+                    "P99_ms": r["p99"],
+                    "Erreurs_pct": round(r["errors"], 4),
+                }
+            )
 
     print(f"\nRapport CSV généré : {output}")
 

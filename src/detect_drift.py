@@ -1,4 +1,3 @@
-
 """Détecte un drift entre des données de référence et des données courantes (Lab 3).
 
     python -m src.detect_drift [reference.csv courant.csv] [--no-fail]
@@ -22,9 +21,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-from scipy.stats import chi2_contingency, ks_2samp, wasserstein_distance
 from evidently import Report
 from evidently.presets import DataDriftPreset
+from scipy.stats import chi2_contingency, ks_2samp, wasserstein_distance
 
 from src.dataset_config import load_config
 
@@ -147,15 +146,10 @@ def detect(
     results = {}
     for col in columns:
         stats = compare_column(reference[col], current[col])
-        drifted = (
-            stats["p_value"] < ks_alpha
-            and stats["psi"] >= psi_threshold
-        )
+        drifted = stats["p_value"] < ks_alpha and stats["psi"] >= psi_threshold
         results[col] = {**stats, "drifted": bool(drifted)}
 
-    drifted_columns = [
-        name for name, stats in results.items() if stats["drifted"]
-    ]
+    drifted_columns = [name for name, stats in results.items() if stats["drifted"]]
     n_columns = len(results)
     n_drifted = len(drifted_columns)
     share = n_drifted / n_columns if n_columns else 0.0
@@ -208,23 +202,22 @@ def write_reports(summary: dict) -> None:
         reverse=True,
     ):
         wasserstein = stats["wasserstein"]
-        wasserstein_text = (
-            f"{wasserstein:.4f}" if wasserstein is not None else "—"
-        )
+        wasserstein_text = f"{wasserstein:.4f}" if wasserstein is not None else "—"
         lines.append(
             f"| {name} | {stats['p_value']:.4f} | "
             f"{stats['psi']:.4f} | {wasserstein_text} | "
             f"{'DRIFT' if stats['drifted'] else 'OK'} |"
         )
 
-    lines.extend([
-        "",
-        f"Evidently (p-value seule) : "
-        f"{summary['evidently']['drifted_columns']} colonne(s)",
-        "",
-        f"Colonnes en drift : {summary['drifted_columns']}",
-        f"Part de colonnes déplacées : {summary['share_drifted']:.0%}",
-    ])
+    lines.extend(
+        [
+            "",
+            f"Evidently (p-value seule) : {summary['evidently']['drifted_columns']} colonne(s)",
+            "",
+            f"Colonnes en drift : {summary['drifted_columns']}",
+            f"Part de colonnes déplacées : {summary['share_drifted']:.0%}",
+        ]
+    )
 
     REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -244,15 +237,9 @@ def main() -> int:
 
     ks_alpha = args.ks_alpha if args.ks_alpha is not None else drift_params["ks_alpha"]
     psi_threshold = (
-        args.psi_threshold
-        if args.psi_threshold is not None
-        else drift_params["psi_threshold"]
+        args.psi_threshold if args.psi_threshold is not None else drift_params["psi_threshold"]
     )
-    drift_share = (
-        args.drift_share
-        if args.drift_share is not None
-        else drift_params["drift_share"]
-    )
+    drift_share = args.drift_share if args.drift_share is not None else drift_params["drift_share"]
 
     reference = pd.read_csv(args.reference)
     current = pd.read_csv(args.current)
@@ -282,10 +269,7 @@ def main() -> int:
             f"{'DRIFT' if stats['drifted'] else 'OK'}"
         )
 
-    print(
-        f"Evidently (p-value seule) : "
-        f"{summary['evidently']['drifted_columns']} colonne(s)"
-    )
+    print(f"Evidently (p-value seule) : {summary['evidently']['drifted_columns']} colonne(s)")
 
     if summary["drift_detected"]:
         print(

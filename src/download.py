@@ -1,4 +1,3 @@
-
 """Télécharge le dataset Fraud Detection depuis Hugging Face."""
 
 from __future__ import annotations
@@ -9,7 +8,6 @@ import pandas as pd
 from huggingface_hub import hf_hub_download
 
 from src.dataset_config import load_config
-
 
 REPO_ID = "Nachammai41/fraud-detection-underserved-20k"
 FILENAME = "fraud_detection_20k.parquet"

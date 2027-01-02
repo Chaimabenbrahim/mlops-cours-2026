@@ -1,4 +1,3 @@
-
 """Enregistre et promeut un modèle dans le Model Registry MLflow."""
 
 import argparse
@@ -67,9 +66,7 @@ def main():
     if metric not in HIGHER_IS_BETTER:
         raise SystemExit(f"Métrique non supportée : {metric}")
 
-    mlflow.set_tracking_uri(
-        os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
-    )
+    mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000"))
     client = MlflowClient()
 
     run = find_run(client, metric, args.run_id, args.filter)
@@ -108,38 +105,24 @@ def main():
         client.set_model_version_tag(MODEL_NAME, version, key, value)
 
     # Mettre à jour le Challenger.
-    client.set_registered_model_alias(
-        MODEL_NAME, "challenger", version
-    )
+    client.set_registered_model_alias(MODEL_NAME, "challenger", version)
     print(f"@challenger -> version {version} ({metric}={score:.4f})")
 
     # Promouvoir le modèle uniquement s'il dépasse le seuil
     # et s'il est meilleur que le Champion actuel.
     if not passed:
-        print(
-            f"Modèle sous le seuil {threshold} : "
-            "pas de promotion champion"
-        )
+        print(f"Modèle sous le seuil {threshold} : pas de promotion champion")
     else:
         try:
-            current_champion = client.get_model_version_by_alias(
-                MODEL_NAME, "champion"
-            )
-            champion_score = float(
-                current_champion.tags.get(metric, "-inf")
-            )
+            current_champion = client.get_model_version_by_alias(MODEL_NAME, "champion")
+            champion_score = float(current_champion.tags.get(metric, "-inf"))
         except Exception:
             current_champion = None
             champion_score = float("-inf")
 
         if score > champion_score:
-            client.set_registered_model_alias(
-                MODEL_NAME, "champion", version
-            )
-            print(
-                f"@champion -> version {version} "
-                f"({metric}={score:.4f})"
-            )
+            client.set_registered_model_alias(MODEL_NAME, "champion", version)
+            print(f"@champion -> version {version} ({metric}={score:.4f})")
         else:
             print(
                 f"Champion conservé : version "

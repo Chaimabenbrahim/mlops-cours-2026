@@ -11,13 +11,13 @@ from feast.types import Float64, String
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.dataset_config import load_config
+from src.dataset_config import load_config  # noqa: E402
 
 cfg = load_config(ROOT / "dataset.yaml")
 
-id_column = yaml.safe_load(
-    (ROOT / "params.yaml").read_text(encoding="utf-8")
-)["prepare"]["id_column"]
+id_column = yaml.safe_load((ROOT / "params.yaml").read_text(encoding="utf-8"))["prepare"][
+    "id_column"
+]
 
 project = Project(
     name="scoring",
@@ -41,11 +41,8 @@ request_features = FeatureView(
     name="request_features",
     entities=[request],
     ttl=timedelta(days=3650),
-    schema=[
-        Field(name=c, dtype=Float64) for c in cfg.numeric
-    ] + [
-        Field(name=c, dtype=String) for c in cfg.categorical
-    ],
+    schema=[Field(name=c, dtype=Float64) for c in cfg.numeric]
+    + [Field(name=c, dtype=String) for c in cfg.categorical],
     source=request_source,
     online=True,
     tags={"dataset": cfg.name, "owner": "mlops-cours"},

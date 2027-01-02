@@ -1,4 +1,3 @@
-
 """Pipeline KFP « scoring-pipeline » du Lab 3.
 
 ingest -> validate_data -> prepare -> detect_drift -> train
@@ -25,9 +24,7 @@ from pipelines.components import (
     validate_model,
 )
 
-PARAMS = yaml.safe_load(
-    Path("params.yaml").read_text(encoding="utf-8")
-)
+PARAMS = yaml.safe_load(Path("params.yaml").read_text(encoding="utf-8"))
 TRAIN = PARAMS["train"]
 DRIFT = PARAMS["drift"]
 
@@ -62,15 +59,11 @@ def scoring_pipeline(
     kubernetes.set_timeout(ingest_task, 600)
 
     # Gate 1 : validation Great Expectations
-    validate_task = validate_data(
-        raw_data=ingest_task.outputs["raw_data"]
-    )
+    validate_task = validate_data(raw_data=ingest_task.outputs["raw_data"])
     validate_task.set_memory_limit("1Gi")
 
     # Préparation des données
-    prep_task = prepare_features(
-        raw_data=ingest_task.outputs["raw_data"]
-    )
+    prep_task = prepare_features(raw_data=ingest_task.outputs["raw_data"])
     prep_task.after(validate_task)
     prep_task.set_memory_limit("1Gi")
 

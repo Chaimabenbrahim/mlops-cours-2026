@@ -1,4 +1,3 @@
-
 """Lance 22 runs d'entraînement dans l'expérience MLflow « scoring »."""
 
 import os
@@ -9,7 +8,6 @@ from itertools import product
 CONFIGS = [
     # Modèle de référence : Dummy
     ("dummy", []),
-
     # Logistic Regression : 4 valeurs de C × 2 class_weight = 8 runs
     *[
         ("logistic_regression", ["--C", str(c), "--class_weight", w])
@@ -18,7 +16,6 @@ CONFIGS = [
             ["none", "balanced"],
         )
     ],
-
     # Random Forest : 3 valeurs de n_estimators × 3 profondeurs = 9 runs
     *[
         ("random_forest", ["--n_estimators", str(n), "--max_depth", str(d)])
@@ -27,7 +24,6 @@ CONFIGS = [
             [4, 8, "none"],
         )
     ],
-
     # Gradient Boosting : 2 valeurs de n_estimators × 2 profondeurs = 4 runs
     *[
         ("gradient_boosting", ["--n_estimators", str(n), "--max_depth", str(d)])
